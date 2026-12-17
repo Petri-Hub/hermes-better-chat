@@ -28,13 +28,15 @@ class Display:
         self._adapter: Any = None
         self._chat_id = ""
         self._target: Any = None
+        self._fallback: Any = None
 
-    def follow(self, runner: Any, source: Any, message: Any) -> None:
+    def follow(self, runner: Any, source: Any, message: Any, fallback: Any) -> None:
         """React to `message` from now on, and post in its conversation."""
         self._runner = runner
         self._adapter = runner._delivery_adapter_for(source)
         self._chat_id = source.chat_id
         self._target = message
+        self._fallback = fallback
 
     def refresh(self) -> None:
         asyncio.run_coroutine_threadsafe(self._reconcile(), self._runner._gateway_loop)
@@ -76,14 +78,20 @@ class Display:
 
     async def _show_reaction(self, target: Any, reaction: Reaction | None) -> None:
         wanted = (target, reaction) if reaction else None
-        if wanted == self._shown:
+        if _same_reaction(wanted, self._shown):
             return
         if self._shown:
             message, shown_reaction = self._shown
             await self._adapter._remove_reaction(message, shown_reaction.value)
             self._shown = None
-        if wanted and await self._adapter._add_reaction(target, reaction.value):
+        if not wanted:
+            return
+        if await self._adapter._add_reaction(target, reaction.value):
             self._shown = wanted
+        elif target is not self._fallback:
+            # A thread that was not started from a message has nothing to react to.
+            self._target = self._fallback
+            await self._show_reaction(self._fallback, reaction)
 
     async def _show_list(self, batch: Batch, text: str) -> None:
         if text == batch.posted_text:
@@ -102,3 +110,10 @@ class Display:
         with self._state_lock:
             if batch.picked_up and batch in self.conversation.batches:
                 self.conversation.batches.remove(batch)
+
+
+def _same_reaction(first: tuple[Any, Reaction] | None, second: tuple[Any, Reaction] | None) -> bool:
+    """Discord hands out a different object each time for the same message, so compare ids."""
+    if first is None or second is None:
+        return first is second
+    return first[0].id == second[0].id and first[1] is second[1]

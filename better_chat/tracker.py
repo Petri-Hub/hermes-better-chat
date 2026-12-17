@@ -8,6 +8,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 
+QUESTION_MARKS = ("?", "？")
+MARKDOWN_AFTER_A_QUESTION = " *_`\"')>"
+
+
+def ends_with_question(reply: str) -> bool:
+    last_line = next((line for line in reversed(reply.splitlines()) if line.strip()), "")
+    return last_line.rstrip(MARKDOWN_AFTER_A_QUESTION).endswith(QUESTION_MARKS)
+
 
 class Reaction(StrEnum):
     WORKING = "⏳"
@@ -61,6 +69,7 @@ class Conversation:
     waiting_for_answer: bool = False
     failed: bool = False
     stopped: bool = False
+    asked_question: bool = False
     starting: list[Subagent] = field(default_factory=list)
     batches: list[Batch] = field(default_factory=list)
 
@@ -72,12 +81,15 @@ class Conversation:
             return Reaction.WAITING_FOR_ANSWER
         if self.turn_running or self.starting or any(not b.picked_up for b in self.batches):
             return Reaction.WORKING
+        if self.asked_question:
+            return Reaction.WAITING_FOR_ANSWER
         return Reaction.FAILED if self.failed else Reaction.DONE
 
     def turn_started(self) -> None:
         self.turn_running = True
         self.failed = False
         self.stopped = False
+        self.asked_question = False
         for batch in self.batches:
             if batch.finished:
                 batch.picked_up = True
@@ -90,6 +102,7 @@ class Conversation:
     def stop(self) -> None:
         self.turn_running = False
         self.waiting_for_answer = False
+        self.asked_question = False
         self.stopped = True
         self.starting.clear()
         for batch in self.batches:

@@ -15,11 +15,28 @@ PARENT = "parent-session"
 
 
 class FakeMessage:
-    def __init__(self):
-        self.reactions: list[str] = []
+    """Discord returns a new object each time for the same message, so reactions live elsewhere."""
+
+    def __init__(self, id, discord, channel=None, exists=True):
+        self.id, self.channel, self.exists = id, channel, exists
+        self._discord = discord
+
+    @property
+    def reactions(self) -> list[str]:
+        return self._discord.setdefault(self.id, [])
 
     def add_reaction(self, emoji):
         raise AssertionError("the plugin reacts through the adapter")
+
+
+class FakeChannel:
+    """The channel a thread was started in."""
+
+    def __init__(self, discord, starter_exists=True):
+        self._discord, self._starter_exists = discord, starter_exists
+
+    def get_partial_message(self, id):
+        return FakeMessage(str(id), self._discord, exists=self._starter_exists)
 
 
 class FakeAdapter:
@@ -28,6 +45,8 @@ class FakeAdapter:
         self.after_reply = []
 
     async def _add_reaction(self, message, emoji):
+        if not message.exists:
+            return False
         message.reactions.append(emoji)
         return True
 
@@ -64,23 +83,45 @@ class Chat:
         )
         self.hooks = self.plugin.hooks()
         self.messages_sent = 0
+        self.discord: dict[str, list[str]] = {}
+        self.thread_id: str | None = None
 
     def fire(self, hook, **kwargs):
         self.hooks[hook](**kwargs)
 
     def says(self, platform="discord", admitted=True):
+        """A message in a channel, where every message answered gets its own reaction."""
+        return self._send(
+            FakeMessage(str(1000 + self.messages_sent + 1), self.discord), None, platform, admitted
+        )
+
+    def says_in_a_thread(self, starter_exists=True):
+        """The first call is the message that opens the thread, later ones are inside it."""
+        channel = FakeChannel(self.discord, starter_exists)
+        message_id = str(1000 + self.messages_sent + 1)
+        self.thread_id = self.thread_id or message_id
+        inside = SimpleNamespace(parent=channel)
+        in_channel = message_id == self.thread_id
+        message = FakeMessage(message_id, self.discord, channel=None if in_channel else inside)
+        return self._send(message, self.thread_id)
+
+    def _send(self, message, thread_id, platform="discord", admitted=True):
         self.messages_sent += 1
-        message, message_id = FakeMessage(), f"m{self.messages_sent}"
-        source = SimpleNamespace(platform=SimpleNamespace(value=platform), chat_id="thread-1")
-        event = SimpleNamespace(source=source, message_id=message_id, raw_message=message)
+        source = SimpleNamespace(
+            platform=SimpleNamespace(value=platform), chat_id="thread-1", thread_id=thread_id
+        )
+        event = SimpleNamespace(source=source, message_id=message.id, raw_message=message)
         self.fire("pre_gateway_dispatch", event=event, gateway=self.runner)
         if admitted:
-            self.fire("post_gateway_admission", session_key=KEY, message_id=message_id)
+            self.fire("post_gateway_admission", session_key=KEY, message_id=message.id)
         self.turn_starts()
         return message
 
     def turn_starts(self):
         self.fire("pre_llm_call", session_id=PARENT)
+
+    def replies(self, text):
+        self.fire("post_llm_call", session_id=PARENT, assistant_response=text)
 
     def turn_ends(self, completed=True, interrupted=False):
         self.fire("on_session_end", session_id=PARENT, completed=completed, interrupted=interrupted)
@@ -315,3 +356,69 @@ def test_a_subagent_session_does_not_count_as_a_turn(chat):
     chat.fire("pre_llm_call", session_id="a")
     chat.turn_ends()
     assert message.reactions == ["⏳"], "only the agent's own turn picks up the results"
+
+
+def test_a_thread_keeps_its_reaction_on_the_message_that_opened_it(chat):
+    first = chat.says_in_a_thread()
+    chat.turn_ends()
+    assert first.reactions == ["✅"]
+
+    follow_up = chat.says_in_a_thread()
+    assert (first.reactions, follow_up.reactions) == (["⏳"], [])
+
+    chat.turn_ends()
+    assert (first.reactions, follow_up.reactions) == (["✅"], [])
+
+
+def test_a_thread_is_still_followed_after_a_restart(chat):
+    chat.discord["1001"] = []
+    chat.thread_id, chat.messages_sent = "1001", 1  # the thread was opened before the restart
+
+    follow_up = chat.says_in_a_thread()
+    assert (chat.discord["1001"], follow_up.reactions) == (["⏳"], [])
+
+
+def test_a_thread_that_did_not_start_from_a_message_reacts_to_the_latest_one(chat):
+    chat.thread_id = "999"
+
+    message = chat.says_in_a_thread(starter_exists=False)
+    chat.turn_ends()
+    assert message.reactions == ["✅"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Should the hood be up or down?",
+        "Quer que eu tente?\n\n",
+        "Posso seguir **assim**?*",
+        "Tá bom？",
+    ],
+)
+def test_a_reply_that_ends_in_a_question_waits_for_an_answer(chat, reply):
+    message = chat.says()
+
+    chat.replies(reply)
+    chat.turn_ends()
+    assert message.reactions == ["❓"]
+
+    chat.turn_starts()
+    assert message.reactions == ["⏳"]
+
+
+@pytest.mark.parametrize("reply", ["Pronto!", "Do you want it? No? Here it is.", ""])
+def test_other_replies_are_just_done(chat, reply):
+    message = chat.says()
+
+    chat.replies(reply)
+    chat.turn_ends()
+    assert message.reactions == ["✅"]
+
+
+def test_a_question_while_subagents_work_is_still_working(chat):
+    message = chat.says()
+    chat.delegates("a")
+
+    chat.replies("Quer que eu faça mais alguma coisa?")
+    chat.turn_ends()
+    assert message.reactions == ["⏳"]
