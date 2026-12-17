@@ -1,0 +1,106 @@
+"""What is happening in one conversation, and what that should look like.
+
+Nothing here talks to Hermes or Discord: hooks report events, and the display reads the result.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum, StrEnum
+
+
+class Reaction(StrEnum):
+    WORKING = "⏳"
+    DONE = "✅"
+    FAILED = "❌"
+    WAITING_FOR_ANSWER = "❓"
+
+
+class Status(Enum):
+    WORKING = "working"
+    DONE = "done"
+    FAILED = "failed"
+
+
+@dataclass
+class Subagent:
+    session_id: str
+    goal: str
+    started_at: float
+    status: Status = Status.WORKING
+    finished_at: float | None = None
+
+    def finish(self, succeeded: bool, now: float) -> None:
+        self.status = Status.DONE if succeeded else Status.FAILED
+        if self.finished_at is None:
+            self.finished_at = now
+
+
+@dataclass
+class Batch:
+    """Subagents dispatched together. Hermes hands their results back to the agent in one turn."""
+
+    subagents: list[Subagent]
+    picked_up: bool = False
+    visible: bool = False
+    message_id: str | None = None
+    posted_text: str | None = None
+
+    @property
+    def finished(self) -> bool:
+        return all(s.status is not Status.WORKING for s in self.subagents)
+
+    @property
+    def succeeded(self) -> bool:
+        return all(s.status is Status.DONE for s in self.subagents)
+
+
+@dataclass
+class Conversation:
+    turn_running: bool = False
+    waiting_for_answer: bool = False
+    failed: bool = False
+    stopped: bool = False
+    starting: list[Subagent] = field(default_factory=list)
+    batches: list[Batch] = field(default_factory=list)
+
+    @property
+    def reaction(self) -> Reaction | None:
+        if self.stopped:
+            return None
+        if self.waiting_for_answer:
+            return Reaction.WAITING_FOR_ANSWER
+        if self.turn_running or self.starting or any(not b.picked_up for b in self.batches):
+            return Reaction.WORKING
+        return Reaction.FAILED if self.failed else Reaction.DONE
+
+    def turn_started(self) -> None:
+        self.turn_running = True
+        self.failed = False
+        self.stopped = False
+        for batch in self.batches:
+            if batch.finished:
+                batch.picked_up = True
+
+    def turn_ended(self, completed: bool, interrupted: bool) -> None:
+        self.turn_running = False
+        self.waiting_for_answer = False
+        self.failed = not completed and not interrupted
+
+    def stop(self) -> None:
+        self.turn_running = False
+        self.waiting_for_answer = False
+        self.stopped = True
+        self.starting.clear()
+        for batch in self.batches:
+            batch.picked_up = True
+
+    def dispatch_ended(self, in_background: bool) -> None:
+        """Called when `delegate_task` returns. Subagents that ran inside the call are over."""
+        if in_background and self.starting:
+            self.batches.append(Batch(self.starting))
+        self.starting = []
+
+    def find_subagent(self, session_id: str) -> Subagent | None:
+        everyone = [*self.starting, *(s for b in self.batches for s in b.subagents)]
+        return next((s for s in everyone if s.session_id == session_id), None)
