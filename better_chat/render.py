@@ -66,15 +66,12 @@ WORDINGS = {
 
 def render_batch(batch: Batch, wording: Wording) -> str:
     count = len(batch.subagents)
-    if batch.succeeded:
-        return SMALL_TEXT + wording.finished.format(count, duration=_duration(batch.subagents))
-    # A batch with a failure keeps its lines, so it stays visible which one didn't work.
-    header = wording.some_failed if batch.finished else wording.working
     lines = [
         f"{_branch(position, count)} {_line(subagent, position, wording)}"
         for position, subagent in enumerate(batch.subagents, start=1)
     ]
-    return "\n".join(SMALL_TEXT + line for line in [header.format(count), *lines])
+    header = _header(batch, wording).format(count, duration=_duration(batch))
+    return "\n".join(SMALL_TEXT + line for line in [header, *lines])
 
 
 def short_name(goal: str) -> str:
@@ -109,7 +106,15 @@ def _line(subagent: Subagent, position: int, wording: Wording) -> str:
     return f"{icon} {SEPARATOR.join(part for part in details if part)}"
 
 
-def _duration(subagents: list[Subagent]) -> str:
+def _header(batch: Batch, wording: Wording) -> Phrase:
+    if not batch.finished:
+        return wording.working
+    return wording.finished if batch.succeeded else wording.some_failed
+
+
+def _duration(batch: Batch) -> str:
+    if not batch.finished:
+        return ""
     return format_duration(
-        max(s.finished_at for s in subagents) - min(s.started_at for s in subagents)
+        max(s.finished_at for s in batch.subagents) - min(s.started_at for s in batch.subagents)
     )
