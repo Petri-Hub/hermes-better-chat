@@ -14,7 +14,7 @@
 <br>
 
 <p align="center">
-  <img src="assets/working.png" width="620" alt="A Discord message with an hourglass reaction. Under the agent's reply, a list of three subagents: one done, two still working." />
+  <img src="assets/working.png" width="100%" alt="On the left, a Discord message with an hourglass reaction and the thread the agent opened. On the right, inside the thread, the agent's reply and a list of three subagents: one done, two still working." />
 </p>
 
 ## About
@@ -51,22 +51,22 @@ When the agent delegates, the rest goes like this:
 **All done.** The list is one line of history above the answer.
 
 <p align="center">
-  <img src="assets/done.png" width="620" alt="The same conversation finished: a check mark on the message, and the list collapsed to '3 agents finished in 4 min'." />
+  <img src="assets/done.png" width="100%" alt="The same conversation finished: a check mark on the message, and the list collapsed to '3 agents finished in 4 min'." />
 </p>
 
 **One subagent failed.** The lines stay, so you can see which part didn't work.
 
 <p align="center">
-  <img src="assets/failed.png" width="620" alt="The same conversation where the cape subagent failed. Its line shows a cross and 'didn't work'." />
+  <img src="assets/failed.png" width="100%" alt="The same conversation where the cape subagent failed. Its line shows a cross and 'didn't work'." />
 </p>
 
 **The agent needs you.** Questions asked with Hermes' `clarify` tool turn the reaction into a question mark until you answer.
 
 <p align="center">
-  <img src="assets/question.png" width="620" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
+  <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
 </p>
 
-These are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
+Each image shows the channel on the left and the thread the agent opened on the right. They're renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
 ## Philosophy
 
