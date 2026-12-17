@@ -11,34 +11,70 @@ MAX_NAME_LENGTH = 60
 SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
 ZERO_WIDTH_SPACE = "​"
+MIDDLE_BRANCH = "├"
+LAST_BRANCH = "└"
+SEPARATOR = " · "
+
+
+@dataclass(frozen=True)
+class Phrase:
+    one: str
+    many: str
+
+    def format(self, count: int, **values: str) -> str:
+        return (self.one if count == 1 else self.many).format(count=count, **values)
 
 
 @dataclass(frozen=True)
 class Wording:
+    agent: str
     failed: str
-    one_finished: str
-    many_finished: str
+    working: Phrase
+    finished: Phrase
+    some_failed: Phrase
 
 
 WORDINGS = {
     "en": Wording(
+        agent="Agent",
         failed="didn't work",
-        one_finished="1 agent finished in {duration}",
-        many_finished="{count} agents finished in {duration}",
+        working=Phrase("🤖 **1 agent working**", "🤖 **{count} agents working**"),
+        finished=Phrase(
+            "🤖 **1 agent finished** in {duration}",
+            "🤖 **{count} agents finished** in {duration}",
+        ),
+        some_failed=Phrase(
+            "🤖 **1 agent finished** · something didn't work",
+            "🤖 **{count} agents finished** · something didn't work",
+        ),
     ),
     "pt-BR": Wording(
+        agent="Agente",
         failed="não deu certo",
-        one_finished="1 agente terminou em {duration}",
-        many_finished="{count} agentes terminaram em {duration}",
+        working=Phrase("🤖 **1 agente trabalhando**", "🤖 **{count} agentes trabalhando**"),
+        finished=Phrase(
+            "🤖 **1 agente terminou** em {duration}",
+            "🤖 **{count} agentes terminaram** em {duration}",
+        ),
+        some_failed=Phrase(
+            "🤖 **1 agente terminou** · algo não deu certo",
+            "🤖 **{count} agentes terminaram** · algo não deu certo",
+        ),
     ),
 }
 
 
 def render_batch(batch: Batch, wording: Wording) -> str:
-    # A batch with a failure keeps its lines, so it stays visible which one didn't work.
+    count = len(batch.subagents)
     if batch.succeeded:
-        return SMALL_TEXT + _summary(batch.subagents, wording)
-    return "\n".join(SMALL_TEXT + _line(s, wording) for s in batch.subagents)
+        return SMALL_TEXT + wording.finished.format(count, duration=_duration(batch.subagents))
+    # A batch with a failure keeps its lines, so it stays visible which one didn't work.
+    header = wording.some_failed if batch.finished else wording.working
+    lines = [
+        f"{_branch(position, count)} {_line(subagent, position, wording)}"
+        for position, subagent in enumerate(batch.subagents, start=1)
+    ]
+    return "\n".join(SMALL_TEXT + line for line in [header.format(count), *lines])
 
 
 def short_name(goal: str) -> str:
@@ -59,19 +95,21 @@ def format_duration(seconds: float) -> str:
     return f"{hours} h {minutes} min" if minutes else f"{hours} h"
 
 
-def _line(subagent: Subagent, wording: Wording) -> str:
-    name = short_name(subagent.goal)
-    if subagent.status is Status.WORKING:
-        return f"⏳ {name}"
+def _branch(position: int, count: int) -> str:
+    return LAST_BRANCH if position == count else MIDDLE_BRANCH
+
+
+def _line(subagent: Subagent, position: int, wording: Wording) -> str:
+    icon = {Status.WORKING: "⏳", Status.DONE: "✅", Status.FAILED: "❌"}[subagent.status]
+    details = [f"**{wording.agent} {position}**", short_name(subagent.goal)]
     if subagent.status is Status.FAILED:
-        return f"❌ {name} · {wording.failed}"
-    return f"✅ {name} · {format_duration(subagent.finished_at - subagent.started_at)}"
+        details.append(wording.failed)
+    elif subagent.status is Status.DONE:
+        details.append(format_duration(subagent.finished_at - subagent.started_at))
+    return f"{icon} {SEPARATOR.join(part for part in details if part)}"
 
 
-def _summary(subagents: list[Subagent], wording: Wording) -> str:
-    duration = format_duration(
+def _duration(subagents: list[Subagent]) -> str:
+    return format_duration(
         max(s.finished_at for s in subagents) - min(s.started_at for s in subagents)
     )
-    if len(subagents) == 1:
-        return wording.one_finished.format(duration=duration)
-    return wording.many_finished.format(count=len(subagents), duration=duration)

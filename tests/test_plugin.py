@@ -247,7 +247,11 @@ def test_the_list_appears_only_after_the_reply(chat):
     assert chat.posted == []
 
     chat.reply_is_delivered()
-    assert chat.posted == ["-# ⏳ Desenhando o capuz\n-# ⏳ Escolhendo as cores"]
+    assert chat.posted == [
+        "-# 🤖 **2 agentes trabalhando**\n"
+        "-# ├ ⏳ **Agente 1** · Desenhando o capuz\n"
+        "-# └ ⏳ **Agente 2** · Escolhendo as cores"
+    ]
 
 
 def test_each_line_is_updated_as_its_subagent_ends(chat):
@@ -257,7 +261,11 @@ def test_each_line_is_updated_as_its_subagent_ends(chat):
     chat.reply_is_delivered()
 
     chat.subagent_ends("Escolhendo as cores", at=60)
-    assert chat.posted == ["-# ⏳ Desenhando o capuz\n-# ✅ Escolhendo as cores · 1 min"]
+    assert chat.posted == [
+        "-# 🤖 **2 agentes trabalhando**\n"
+        "-# ├ ⏳ **Agente 1** · Desenhando o capuz\n"
+        "-# └ ✅ **Agente 2** · Escolhendo as cores · 1 min"
+    ]
 
 
 def test_the_list_collapses_in_the_same_message(chat):
@@ -268,7 +276,7 @@ def test_the_list_collapses_in_the_same_message(chat):
 
     chat.subagent_ends("a", at=60)
     chat.subagent_ends("b", at=240)
-    assert chat.posted == ["-# 2 agentes terminaram em 4 min"]
+    assert chat.posted == ["-# 🤖 **2 agentes terminaram** em 4 min"]
 
 
 def test_a_subagent_that_failed(chat):
@@ -279,7 +287,11 @@ def test_a_subagent_that_failed(chat):
 
     chat.subagent_ends("a", at=60)
     chat.subagent_ends("b", at=120, completed=False)
-    assert chat.posted == ["-# ✅ a · 1 min\n-# ❌ b · não deu certo"]
+    assert chat.posted == [
+        "-# 🤖 **2 agentes terminaram** · algo não deu certo\n"
+        "-# ├ ✅ **Agente 1** · a · 1 min\n"
+        "-# └ ❌ **Agente 2** · b · não deu certo"
+    ]
 
 
 def test_the_final_status_comes_from_subagent_stop(chat):
@@ -290,7 +302,9 @@ def test_the_final_status_comes_from_subagent_stop(chat):
 
     chat.subagent_ends("a", at=60)
     chat.batch_ends(a="failed")
-    assert chat.posted == ["-# ❌ a · não deu certo"]
+    assert chat.posted == [
+        "-# 🤖 **1 agente terminou** · algo não deu certo\n-# └ ❌ **Agente 1** · a · não deu certo"
+    ]
 
 
 def test_still_working_until_the_agent_has_written_up_the_results(chat):
@@ -317,7 +331,7 @@ def test_subagents_that_finish_before_the_reply_is_delivered(chat):
     chat.turn_ends()
 
     chat.reply_is_delivered()
-    assert chat.posted == ["-# 1 agente terminou em 12 s"]
+    assert chat.posted == ["-# 🤖 **1 agente terminou** em 12 s"]
 
 
 def test_subagents_that_run_inside_the_turn_get_no_list(chat):
@@ -343,7 +357,10 @@ def test_a_second_batch_gets_its_own_message(chat):
     chat.turn_ends()
     chat.reply_is_delivered()
 
-    assert chat.posted == ["-# 1 agente terminou em 12 s", "-# ⏳ b"]
+    assert chat.posted == [
+        "-# 🤖 **1 agente terminou** em 12 s",
+        "-# 🤖 **1 agente trabalhando**\n-# └ ⏳ **Agente 1** · b",
+    ]
 
 
 def test_a_subagent_session_does_not_count_as_a_turn(chat):
