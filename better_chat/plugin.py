@@ -11,7 +11,7 @@ from typing import Any, NamedTuple
 
 from .display import Display
 from .render import Wording
-from .tracker import Subagent
+from .tracker import Subagent, ends_with_question
 
 PLATFORM = "discord"
 CLARIFY_TOOL = "clarify"
@@ -24,7 +24,23 @@ MAX_REMEMBERED_MESSAGES = 256
 class Incoming(NamedTuple):
     runner: Any
     source: Any
-    message: Any
+    message: Any  # what to react to
+    fallback: Any  # the message just sent, for when `message` cannot be reacted to
+
+
+def reaction_target(event: Any) -> Any:
+    """The message that opened the thread, because that is the one the channel shows.
+
+    Outside a thread each message gets its own reaction. A thread's id is the id of the message
+    it was started from, so that message can be reached from the thread's parent channel.
+    """
+    message, thread_id = event.raw_message, event.source.thread_id
+    if not thread_id or str(message.id) == str(thread_id):
+        return message
+    parent = getattr(message.channel, "parent", None)
+    if not hasattr(parent, "get_partial_message"):
+        return message
+    return parent.get_partial_message(int(thread_id))
 
 
 class BetterChat:
@@ -49,6 +65,7 @@ class BetterChat:
             "pre_gateway_dispatch": self.on_message_received,
             "post_gateway_admission": self.on_message_admitted,
             "pre_llm_call": self.on_turn_started,
+            "post_llm_call": self.on_reply_written,
             "on_session_end": self.on_turn_ended,
             "pre_tool_call": self.on_tool_started,
             "post_tool_call": self.on_tool_ended,
@@ -64,7 +81,9 @@ class BetterChat:
         if not hasattr(event.raw_message, "add_reaction"):
             return
         with self._lock:
-            self._seen[event.message_id] = Incoming(gateway, source, event.raw_message)
+            self._seen[event.message_id] = Incoming(
+                gateway, source, reaction_target(event), event.raw_message
+            )
             while len(self._seen) > MAX_REMEMBERED_MESSAGES:
                 self._seen.popitem(last=False)
 
@@ -92,6 +111,13 @@ class BetterChat:
             self._parents[session_id] = display
             display.conversation.turn_started()
         display.refresh()
+
+    def on_reply_written(self, session_id: str, assistant_response: Any = "", **_: Any) -> None:
+        display = self._parents.get(session_id)
+        if display is None or not isinstance(assistant_response, str):
+            return
+        with self._lock:
+            display.conversation.asked_question = ends_with_question(assistant_response)
 
     def on_turn_ended(
         self, session_id: str, completed: bool = False, interrupted: bool = False, **_: Any

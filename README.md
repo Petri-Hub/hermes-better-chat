@@ -29,14 +29,14 @@ The ✅ was the worst part. Hermes adds it when the agent's turn ends, and a tur
 
 ## How it works
 
-The reaction is always on the last message you sent the agent, and there is only ever one:
+The reaction sits on the message that opened the thread, because that is the one the channel shows. Anyone scanning the channel sees the state of every thread at a glance. There is only ever one reaction. Outside a thread it goes on the last message you sent.
 
 | Reaction | Meaning |
 |:---:|---|
 | ⏳ | Working on it, including while subagents run and while the agent writes up what they found |
 | ✅ | Done, and the answer is in the thread |
 | ❌ | Something broke and the agent couldn't finish |
-| ❓ | The agent asked you something and is waiting for the answer |
+| ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
 When the agent delegates, the rest goes like this:
 
@@ -60,7 +60,7 @@ When the agent delegates, the rest goes like this:
   <img src="assets/failed.png" width="100%" alt="The same conversation where the cape subagent failed. Its line shows a cross and 'didn't work'." />
 </p>
 
-**The agent needs you.** Questions asked with Hermes' `clarify` tool turn the reaction into a question mark until you answer.
+**The agent needs you.** A question turns the reaction into a question mark until you answer. A reply counts as a question when its last line ends with `?`.
 
 <p align="center">
   <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
@@ -115,6 +115,7 @@ You need Hermes Agent v0.23.1 with Discord already working.
 
 - **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
 - **It uses a few Hermes internals**, mainly the Discord adapter's reaction methods, because the plugin API can add a reaction but not remove one. After upgrading Hermes, send the agent a message and check that the ⏳ still turns into a ✅.
+- **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
 - **It doesn't replace tool progress.** If you also want Hermes' own "running terminal…" messages gone, set `display.platforms.discord.tool_progress: off`.
 - **Profiles are independent.** On a gateway that serves several profiles, only the ones that enable the plugin get reactions and lists.
@@ -171,10 +172,10 @@ The tests don't need Hermes or Discord. They fire the hooks Hermes would and ass
 - ✅ One status reaction on the user's message
 - ✅ Live subagent list under the reply, collapsing when everything finishes
 - ✅ English and Brazilian Portuguese
+- ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
 
 ### Open
 
-- ⬜ ❓ for questions the agent asks in plain text, without the `clarify` tool
 - ⬜ A separate look for subagents that were stopped, which today read as "didn't work"
 - ⬜ Clean up a ⏳ left behind by a gateway restart
 

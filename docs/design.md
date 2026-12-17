@@ -4,20 +4,22 @@
 
 1. **✅ never shows while anything is still running.** A turn that ends by delegating is not done. Neither is the moment between the last subagent finishing and the agent writing up the result.
 2. **One reaction at a time.** The previous one is removed before the next is added, so reaction order never matters.
-3. **Only the plugin reacts.** Hermes' built-in 👀/✅ is turned off with `discord.reactions: false`, because it marks a message ✅ as soon as the turn ends.
-4. **If a non-technical person wouldn't say it, it doesn't show.** Subagents appear under a short task name, never their prompt, tools or output. This also keeps arguments and tool results, which can hold secrets, out of the channel.
+3. **A thread's state lives on its first message.** That is the message the channel shows next to the thread, so a glance down the channel tells which threads are busy. Outside a thread, each message answered gets its own reaction.
+4. **Only the plugin reacts.** Hermes' built-in 👀/✅ is turned off with `discord.reactions: false`, because it marks a message ✅ as soon as the turn ends.
+5. **If a non-technical person wouldn't say it, it doesn't show.** Subagents appear under a short task name, never their prompt, tools or output. This also keeps arguments and tool results, which can hold secrets, out of the channel.
 
 ## Scope of v1
 
 In: the reaction and the subagent list, on Discord.
 
-Out: tool progress, other platforms, percentages, cancelling a subagent. ❓ covers questions asked through Hermes' `clarify` tool only.
+Out: tool progress, other platforms, percentages, cancelling a subagent.
 
 ## How it maps to Hermes
 
 | Need | Mechanism |
 |---|---|
-| The Discord message to react to | `pre_gateway_dispatch` hook for the message object, `post_gateway_admission` to know the sender was allowed and which session it belongs to |
+| The Discord message to react to | `pre_gateway_dispatch` hook for the message object, `post_gateway_admission` to know the sender was allowed and which session it belongs to. A thread's id is the id of the message it started from, so the first message is reached with `parent.get_partial_message(thread_id)`, which also works after a restart |
+| The agent asked a question | `clarify` through `pre_tool_call` and `post_tool_call`, or `post_llm_call`'s `assistant_response` ending in `?` |
 | The agent started or finished a turn | `pre_llm_call` and `on_session_end` |
 | A subagent started, and its task | `subagent_start` hook (`child_session_id`, `child_goal`) |
 | The dispatch was a background one | `post_tool_call` for `delegate_task`, whose result says `"mode": "background"` |
