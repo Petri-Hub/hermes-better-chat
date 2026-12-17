@@ -37,17 +37,24 @@ def test_a_single_agent_working():
     )
 
 
-def test_collapses_to_one_line_when_all_finished():
+def test_keeps_every_line_when_all_finished():
     batch = Batch([finished("a", 60), finished("b", 120), finished("c", 240)])
 
-    assert render_batch(batch, PT) == "-# 🤖 **3 agentes terminaram** em 4 min"
+    assert render_batch(batch, PT) == (
+        "-# 🤖 **3 agentes terminaram** em 4 min\n"
+        "-# ├ ✅ **Agente 1** · a · 1 min\n"
+        "-# ├ ✅ **Agente 2** · b · 2 min\n"
+        "-# └ ✅ **Agente 3** · c · 4 min"
+    )
 
 
 def test_summary_of_a_single_subagent():
-    assert render_batch(Batch([finished("a", 40)]), PT) == "-# 🤖 **1 agente terminou** em 40 s"
+    assert render_batch(Batch([finished("a", 40)]), PT) == (
+        "-# 🤖 **1 agente terminou** em 40 s\n-# └ ✅ **Agente 1** · a · 40 s"
+    )
 
 
-def test_keeps_the_lines_when_one_failed():
+def test_the_header_says_so_when_one_failed():
     batch = Batch([finished("a", 60), finished("b", 120, Status.FAILED)])
 
     assert render_batch(batch, PT) == (
@@ -66,7 +73,10 @@ def test_an_agent_with_no_title_still_gets_a_line():
 def test_english():
     batch = Batch([finished("a", 60), finished("b", 120)])
 
-    assert render_batch(batch, WORDINGS["en"]) == "-# 🤖 **2 agents finished** in 2 min"
+    assert (
+        render_batch(batch, WORDINGS["en"]).splitlines()[0]
+        == "-# 🤖 **2 agents finished** in 2 min"
+    )
 
 
 @pytest.mark.parametrize(

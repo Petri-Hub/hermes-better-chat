@@ -43,12 +43,12 @@ When the agent delegates, the rest goes like this:
 1. The agent replies as usual.
 2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
 3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
-4. Once all of them have finished, the list shrinks to a single line, like **🤖 3 agents finished** in 4 min.
+4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
 5. The agent writes up the result, and only then does your message get its ✅.
 
 ## What it looks like
 
-**All done.** The list is one line of history above the answer.
+**All done.** The header gives the total time and the lines stay above the answer.
 
 <p align="center">
   <img src="assets/done.png" width="100%" alt="The same conversation finished: a check mark on the message, and the list collapsed to '3 agents finished in 4 min'." />
@@ -170,7 +170,7 @@ The tests don't need Hermes or Discord. They fire the hooks Hermes would and ass
 ### Done
 
 - ✅ One status reaction on the user's message
-- ✅ Live subagent list under the reply, collapsing when everything finishes
+- ✅ Live subagent list under the reply, kept after everything finishes
 - ✅ A header, a tree and numbered agents, so the list reads as agents at work
 - ✅ English and Brazilian Portuguese
 - ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message

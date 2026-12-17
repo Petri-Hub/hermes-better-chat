@@ -268,7 +268,7 @@ def test_each_line_is_updated_as_its_subagent_ends(chat):
     ]
 
 
-def test_the_list_collapses_in_the_same_message(chat):
+def test_the_header_is_updated_in_the_same_message(chat):
     chat.says()
     chat.delegates("a", "b")
     chat.turn_ends()
@@ -276,7 +276,11 @@ def test_the_list_collapses_in_the_same_message(chat):
 
     chat.subagent_ends("a", at=60)
     chat.subagent_ends("b", at=240)
-    assert chat.posted == ["-# 🤖 **2 agentes terminaram** em 4 min"]
+    assert chat.posted == [
+        "-# 🤖 **2 agentes terminaram** em 4 min\n"
+        "-# ├ ✅ **Agente 1** · a · 1 min\n"
+        "-# └ ✅ **Agente 2** · b · 4 min"
+    ]
 
 
 def test_a_subagent_that_failed(chat):
@@ -331,7 +335,7 @@ def test_subagents_that_finish_before_the_reply_is_delivered(chat):
     chat.turn_ends()
 
     chat.reply_is_delivered()
-    assert chat.posted == ["-# 🤖 **1 agente terminou** em 12 s"]
+    assert chat.posted == ["-# 🤖 **1 agente terminou** em 12 s\n-# └ ✅ **Agente 1** · a · 12 s"]
 
 
 def test_subagents_that_run_inside_the_turn_get_no_list(chat):
@@ -358,7 +362,7 @@ def test_a_second_batch_gets_its_own_message(chat):
     chat.reply_is_delivered()
 
     assert chat.posted == [
-        "-# 🤖 **1 agente terminou** em 12 s",
+        "-# 🤖 **1 agente terminou** em 12 s\n-# └ ✅ **Agente 1** · a · 12 s",
         "-# 🤖 **1 agente trabalhando**\n-# └ ⏳ **Agente 1** · b",
     ]
 
