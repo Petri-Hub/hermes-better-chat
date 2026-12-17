@@ -1,0 +1,317 @@
+"""The whole plugin, driven by the hooks Hermes fires, against a fake Discord adapter."""
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from better_chat import display as display_module
+from better_chat.plugin import BetterChat
+from better_chat.render import WORDINGS
+
+KEY = "discord:thread-1"
+PARENT = "parent-session"
+
+
+class FakeMessage:
+    def __init__(self):
+        self.reactions: list[str] = []
+
+    def add_reaction(self, emoji):
+        raise AssertionError("the plugin reacts through the adapter")
+
+
+class FakeAdapter:
+    def __init__(self):
+        self.messages: dict[str, str] = {}
+        self.after_reply = []
+
+    async def _add_reaction(self, message, emoji):
+        message.reactions.append(emoji)
+        return True
+
+    async def _remove_reaction(self, message, emoji):
+        message.reactions.remove(emoji)
+        return True
+
+    async def send(self, chat_id, content):
+        message_id = str(len(self.messages) + 1)
+        self.messages[message_id] = content
+        return SimpleNamespace(success=True, message_id=message_id, error=None)
+
+    async def edit_message(self, chat_id, message_id, content):
+        self.messages[message_id] = content
+        return SimpleNamespace(success=True, message_id=message_id, error=None)
+
+    def register_post_delivery_callback(self, session_key, callback, *, generation):
+        self.after_reply.append(callback)
+
+
+class Chat:
+    """A user talking to an agent. Each method fires the hooks Hermes would."""
+
+    def __init__(self):
+        self.adapter = FakeAdapter()
+        self.runner = SimpleNamespace(
+            _gateway_loop=None,
+            _delivery_adapter_for=lambda source: self.adapter,
+            _current_session_run_generation=lambda key: 1,
+        )
+        self.now = 0.0
+        self.plugin = BetterChat(
+            WORDINGS["pt-BR"], current_session_key=lambda: KEY, clock=lambda: self.now
+        )
+        self.hooks = self.plugin.hooks()
+        self.messages_sent = 0
+
+    def fire(self, hook, **kwargs):
+        self.hooks[hook](**kwargs)
+
+    def says(self, platform="discord", admitted=True):
+        self.messages_sent += 1
+        message, message_id = FakeMessage(), f"m{self.messages_sent}"
+        source = SimpleNamespace(platform=SimpleNamespace(value=platform), chat_id="thread-1")
+        event = SimpleNamespace(source=source, message_id=message_id, raw_message=message)
+        self.fire("pre_gateway_dispatch", event=event, gateway=self.runner)
+        if admitted:
+            self.fire("post_gateway_admission", session_key=KEY, message_id=message_id)
+        self.turn_starts()
+        return message
+
+    def turn_starts(self):
+        self.fire("pre_llm_call", session_id=PARENT)
+
+    def turn_ends(self, completed=True, interrupted=False):
+        self.fire("on_session_end", session_id=PARENT, completed=completed, interrupted=interrupted)
+
+    def reply_is_delivered(self):
+        callbacks, self.adapter.after_reply = self.adapter.after_reply, []
+        for callback in callbacks:
+            callback()
+
+    def delegates(self, *goals, mode="background"):
+        for goal in goals:
+            self.fire(
+                "subagent_start", parent_session_id=PARENT, child_session_id=goal, child_goal=goal
+            )
+        self.fire(
+            "post_tool_call",
+            tool_name="delegate_task",
+            session_id=PARENT,
+            result=json.dumps({"mode": mode}),
+        )
+
+    def subagent_ends(self, goal, at, completed=True):
+        self.now = at
+        self.fire("on_session_end", session_id=goal, completed=completed)
+
+    def batch_ends(self, **statuses):
+        for goal, status in statuses.items():
+            self.fire("subagent_stop", child_session_id=goal, child_status=status)
+
+    @property
+    def posted(self):
+        return list(self.adapter.messages.values())
+
+
+@pytest.fixture
+def chat(monkeypatch):
+    monkeypatch.setattr(
+        display_module.asyncio,
+        "run_coroutine_threadsafe",
+        lambda coroutine, loop: asyncio.run(coroutine),
+    )
+    return Chat()
+
+
+def test_a_message_is_working_until_the_turn_ends(chat):
+    message = chat.says()
+    assert message.reactions == ["⏳"]
+
+    chat.turn_ends()
+    assert message.reactions == ["✅"]
+
+
+def test_a_turn_that_fails(chat):
+    message = chat.says()
+
+    chat.turn_ends(completed=False)
+    assert message.reactions == ["❌"]
+
+
+def test_stopping_the_agent_removes_the_reaction(chat):
+    message = chat.says()
+
+    chat.fire("agent_loop_stopped", session_key=KEY)
+    assert message.reactions == []
+
+    chat.turn_ends(completed=False, interrupted=True)
+    assert message.reactions == []
+
+
+def test_a_question_waits_for_the_user(chat):
+    message = chat.says()
+
+    chat.fire("pre_tool_call", tool_name="clarify", session_id=PARENT)
+    assert message.reactions == ["❓"]
+
+    chat.fire("post_tool_call", tool_name="clarify", session_id=PARENT)
+    assert message.reactions == ["⏳"]
+
+
+def test_other_tools_change_nothing(chat):
+    message = chat.says()
+
+    chat.fire("pre_tool_call", tool_name="terminal", session_id=PARENT)
+    assert message.reactions == ["⏳"]
+
+
+def test_other_platforms_are_left_alone(chat):
+    message = chat.says(platform="telegram")
+
+    chat.turn_ends()
+    assert message.reactions == []
+
+
+def test_messages_that_were_not_admitted_are_left_alone(chat):
+    message = chat.says(admitted=False)
+
+    assert message.reactions == []
+
+
+def test_the_next_message_takes_over_the_reaction(chat):
+    first = chat.says()
+    chat.turn_ends()
+
+    second = chat.says()
+    assert first.reactions == []
+    assert second.reactions == ["⏳"]
+
+
+def test_delegating_is_not_done(chat):
+    message = chat.says()
+
+    chat.delegates("Desenhando o capuz")
+    chat.turn_ends()
+    assert message.reactions == ["⏳"]
+
+
+def test_the_list_appears_only_after_the_reply(chat):
+    chat.says()
+    chat.delegates("Desenhando o capuz", "Escolhendo as cores")
+    assert chat.posted == []
+
+    chat.turn_ends()
+    assert chat.posted == []
+
+    chat.reply_is_delivered()
+    assert chat.posted == ["-# ⏳ Desenhando o capuz\n-# ⏳ Escolhendo as cores"]
+
+
+def test_each_line_is_updated_as_its_subagent_ends(chat):
+    chat.says()
+    chat.delegates("Desenhando o capuz", "Escolhendo as cores")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.subagent_ends("Escolhendo as cores", at=60)
+    assert chat.posted == ["-# ⏳ Desenhando o capuz\n-# ✅ Escolhendo as cores · 1 min"]
+
+
+def test_the_list_collapses_in_the_same_message(chat):
+    chat.says()
+    chat.delegates("a", "b")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.subagent_ends("a", at=60)
+    chat.subagent_ends("b", at=240)
+    assert chat.posted == ["-# 2 agentes terminaram em 4 min"]
+
+
+def test_a_subagent_that_failed(chat):
+    chat.says()
+    chat.delegates("a", "b")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.subagent_ends("a", at=60)
+    chat.subagent_ends("b", at=120, completed=False)
+    assert chat.posted == ["-# ✅ a · 1 min\n-# ❌ b · não deu certo"]
+
+
+def test_the_final_status_comes_from_subagent_stop(chat):
+    chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.subagent_ends("a", at=60)
+    chat.batch_ends(a="failed")
+    assert chat.posted == ["-# ❌ a · não deu certo"]
+
+
+def test_still_working_until_the_agent_has_written_up_the_results(chat):
+    message = chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.subagent_ends("a", at=60)
+    chat.batch_ends(a="completed")
+    assert message.reactions == ["⏳"]
+
+    chat.turn_starts()
+    assert message.reactions == ["⏳"]
+
+    chat.turn_ends()
+    assert message.reactions == ["✅"]
+
+
+def test_subagents_that_finish_before_the_reply_is_delivered(chat):
+    chat.says()
+    chat.delegates("a")
+    chat.subagent_ends("a", at=12)
+    chat.turn_ends()
+
+    chat.reply_is_delivered()
+    assert chat.posted == ["-# 1 agente terminou em 12 s"]
+
+
+def test_subagents_that_run_inside_the_turn_get_no_list(chat):
+    message = chat.says()
+    chat.delegates("a", mode="inline")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    assert chat.posted == []
+    assert message.reactions == ["✅"]
+
+
+def test_a_second_batch_gets_its_own_message(chat):
+    chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+    chat.subagent_ends("a", at=12)
+    chat.batch_ends(a="completed")
+
+    chat.turn_starts()
+    chat.delegates("b")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    assert chat.posted == ["-# 1 agente terminou em 12 s", "-# ⏳ b"]
+
+
+def test_a_subagent_session_does_not_count_as_a_turn(chat):
+    message = chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+    chat.subagent_ends("a", at=12)
+
+    chat.fire("pre_llm_call", session_id="a")
+    chat.turn_ends()
+    assert message.reactions == ["⏳"], "only the agent's own turn picks up the results"

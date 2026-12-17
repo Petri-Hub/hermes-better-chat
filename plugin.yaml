@@ -1,0 +1,13 @@
+name: better-chat
+version: 0.1.0
+description: A status reaction on your message and a live list of subagents, on Discord.
+provides_hooks:
+  - pre_gateway_dispatch
+  - post_gateway_admission
+  - pre_llm_call
+  - on_session_end
+  - pre_tool_call
+  - post_tool_call
+  - subagent_start
+  - subagent_stop
+  - agent_loop_stopped

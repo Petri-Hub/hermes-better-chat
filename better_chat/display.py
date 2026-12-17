@@ -1,0 +1,104 @@
+"""Makes Discord match a conversation: one reaction on the user's message, one message per batch.
+
+Hooks run on many threads and change state whenever they like. `refresh` only asks the gateway's
+event loop to compare what is on Discord with what should be, so calling it twice is harmless.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import threading
+from typing import Any
+
+from .render import Wording, render_batch
+from .tracker import Batch, Conversation, Reaction
+
+logger = logging.getLogger(__name__)
+
+
+class Display:
+    def __init__(self, state_lock: threading.Lock, wording: Wording):
+        self.conversation = Conversation()
+        self._state_lock = state_lock
+        self._wording = wording
+        self._io_lock = asyncio.Lock()
+        self._shown: tuple[Any, Reaction] | None = None
+        self._runner: Any = None
+        self._adapter: Any = None
+        self._chat_id = ""
+        self._target: Any = None
+
+    def follow(self, runner: Any, source: Any, message: Any) -> None:
+        """React to `message` from now on, and post in its conversation."""
+        self._runner = runner
+        self._adapter = runner._delivery_adapter_for(source)
+        self._chat_id = source.chat_id
+        self._target = message
+
+    def refresh(self) -> None:
+        asyncio.run_coroutine_threadsafe(self._reconcile(), self._runner._gateway_loop)
+
+    def reveal_lists_after_reply(self, session_key: str) -> None:
+        """Post new lists once Hermes has sent the reply, so they appear under it."""
+        if all(batch.visible for batch in self.conversation.batches):
+            return
+        try:
+            self._adapter.register_post_delivery_callback(
+                session_key,
+                self._reveal_lists,
+                generation=self._runner._current_session_run_generation(session_key),
+            )
+        except Exception:
+            logger.warning("better-chat: could not wait for the reply, posting the list now")
+            self._reveal_lists()
+
+    def _reveal_lists(self) -> None:
+        with self._state_lock:
+            for batch in self.conversation.batches:
+                batch.visible = True
+        self.refresh()
+
+    async def _reconcile(self) -> None:
+        async with self._io_lock:
+            with self._state_lock:
+                target, reaction = self._target, self.conversation.reaction
+                lists = [
+                    (batch, render_batch(batch, self._wording), batch.finished)
+                    for batch in self.conversation.batches
+                    if batch.visible
+                ]
+            await self._show_reaction(target, reaction)
+            for batch, text, finished in lists:
+                await self._show_list(batch, text)
+                if finished and batch.posted_text == text:
+                    self._forget_if_picked_up(batch)
+
+    async def _show_reaction(self, target: Any, reaction: Reaction | None) -> None:
+        wanted = (target, reaction) if reaction else None
+        if wanted == self._shown:
+            return
+        if self._shown:
+            message, shown_reaction = self._shown
+            await self._adapter._remove_reaction(message, shown_reaction.value)
+            self._shown = None
+        if wanted and await self._adapter._add_reaction(target, reaction.value):
+            self._shown = wanted
+
+    async def _show_list(self, batch: Batch, text: str) -> None:
+        if text == batch.posted_text:
+            return
+        if batch.message_id is None:
+            result = await self._adapter.send(self._chat_id, text)
+            batch.message_id = result.message_id if result.success else None
+        else:
+            result = await self._adapter.edit_message(self._chat_id, batch.message_id, text)
+        if result.success:
+            batch.posted_text = text
+        else:
+            logger.warning("better-chat: could not show the subagent list: %s", result.error)
+
+    def _forget_if_picked_up(self, batch: Batch) -> None:
+        with self._state_lock:
+            if batch.picked_up and batch in self.conversation.batches:
+                self.conversation.batches.remove(batch)

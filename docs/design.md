@@ -11,24 +11,26 @@
 
 In: the reaction and the subagent list, on Discord.
 
-Out: tool progress, other platforms, percentages, cancelling a subagent. ❓ starts with questions asked through Hermes' `clarify` tool; detecting a question written in plain text comes later.
+Out: tool progress, other platforms, percentages, cancelling a subagent. ❓ covers questions asked through Hermes' `clarify` tool only.
 
 ## How it maps to Hermes
 
 | Need | Mechanism |
 |---|---|
+| The Discord message to react to | `pre_gateway_dispatch` hook for the message object, `post_gateway_admission` to know the sender was allowed and which session it belongs to |
+| The agent started or finished a turn | `pre_llm_call` and `on_session_end` |
 | A subagent started, and its task | `subagent_start` hook (`child_session_id`, `child_goal`) |
+| The dispatch was a background one | `post_tool_call` for `delegate_task`, whose result says `"mode": "background"` |
 | That subagent finished | `on_session_end` hook for the child's `session_id` |
 | That subagent's final status | `subagent_stop` hook (`child_status`), after the whole batch |
-| Post the list and update it | `ctx.post_message(text)`, then `handle.edit(text)` |
-| Add a reaction | `ctx.platform_actions.add_reaction(...)`, needs `allow_platform_actions` |
-| Remove a reaction | Not in the plugin API. The profile's Discord adapter has `_remove_reaction`, the method Hermes uses to clear its own 👀 |
+| Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
+| Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
-## Spike results
+The plugin API has `add_reaction` but no way to remove one, which is why the adapter is used directly. `_add_reaction`, `_remove_reaction`, `runner._gateway_loop` and `runner._delivery_adapter_for` are private to Hermes, so they are the first things to check after an upgrade.
 
-Run on 2026-12-17 against `nousresearch/hermes-agent:v0.23.1`, in a throwaway container.
+## Things that would be easy to get wrong
 
-**Each subagent reports its own end as it happens.** Three subagents with a fake model answering after 3, 10 and 18 seconds:
+**`subagent_stop` is the wrong hook for progress.** It fires for every child only once the last has finished. Three subagents answering after 3, 10 and 18 seconds:
 
 ```
  7.1s  subagent_start  fast, medium, slow
@@ -38,16 +40,37 @@ Run on 2026-12-17 against `nousresearch/hermes-agent:v0.23.1`, in a throwaway co
 25.3s  subagent_stop   fast, medium, slow
 ```
 
-`subagent_stop` is the obvious hook and the wrong one for the list: it fires for every child only once the last has finished. Lines are driven by `on_session_end`, and `subagent_stop` is only used to tell success from failure.
+Lines are driven by `on_session_end`, and `subagent_stop` only corrects success or failure.
 
-**A posted message can be edited from another thread.** A handle from `post_message` carries its own target, so `handle.edit()` worked from a thread with no session bound, through the real Discord adapter and a fake client.
+**The results come back as a turn nobody sent.** When a batch finishes, Hermes starts a new turn to hand the results to the agent, with no user message attached. A batch keeps the reaction at ⏳ until that turn has started, and the reaction stays on the message that asked for the work.
 
-**A reaction can be removed.** `DiscordAdapter._remove_reaction` followed by `_add_reaction` produced a clean ⏳ → ✅ swap against the same fake client. It's a private method, so it's the first thing to check after a Hermes upgrade.
+**A subagent fires the same turn hooks as the agent.** Its `pre_llm_call` and `on_session_end` carry its own `session_id`, so they're told apart by the ids seen in `subagent_start`.
 
-## Still open
+## Verified against Hermes
 
-- **Which message gets the reaction after a delegation.** Results come back as a new turn with no message from the user, so the original message id has to be remembered per session.
-- **Restarts.** A gateway restart mid-task must not leave a ⏳ behind forever.
-- **Short task names.** `child_goal` is the subagent's full prompt. The agent needs to be told to start each goal with a short title.
-- **A run against a real Discord server.** The spike used a fake Discord client and the CLI for the delegation.
-- **Multiplexed gateways.** Several profiles can share one gateway process. The plugin must only act for the profile that enabled it.
+On 2026-12-17, with `nousresearch/hermes-agent:v0.23.1` in a throwaway container: a real gateway with the plugin installed, a scripted model, and a Discord adapter whose network calls were replaced by prints.
+
+```
+ 6.1s  user sends a message
+ 7.0s  reaction  ⏳
+ 7.9s  send      Beleza, vou fazer em três partes ao mesmo tempo.
+ 7.9s  send      -# ⏳ Escolhendo as cores
+                 -# ⏳ Desenhando o capuz
+                 -# ⏳ Desenhando a capa
+13.8s  edit      -# ✅ Escolhendo as cores · 6 s
+                 -# ⏳ Desenhando o capuz
+                 -# ⏳ Desenhando a capa
+20.8s  edit      -# ✅ Escolhendo as cores · 6 s
+                 -# ✅ Desenhando o capuz · 13 s
+                 -# ⏳ Desenhando a capa
+28.9s  edit      -# 3 agentes terminaram em 21 s
+32.2s  reaction  ✅
+32.3s  send      Pronto, ficou tudo junto.
+```
+
+Also checked the same way:
+
+- `/stop` while subagents were running: the unfinished lines became ❌, and the message got its ✅ after the agent's next turn.
+- A multiplexed gateway with two profiles and the plugin enabled in one: only that profile's bot reacted.
+
+Not checked yet: a real Discord server.
