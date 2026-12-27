@@ -34,6 +34,20 @@
     <td align="center" valign="top"><a href="#thread-status"><img src="assets/thread-status.png" width="100%" alt="A Discord message with an hourglass reaction and the thread the agent opened under it." /></a></td>
     <td align="center" valign="top"><a href="#subagent-view"><img src="assets/subagents-working.png" width="100%" alt="The agent's reply inside the thread, followed by a list of three subagents: one done, two still working." /></a></td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong><a href="#tool-messages">Quoted tool messages →</a></strong><br>
+      The agent's tool lines, set apart from what it says.
+    </td>
+    <td align="center" width="50%">
+      <strong><a href="#tool-messages">Cleared tool messages →</a></strong><br>
+      Once the reply arrives, only the conversation stays.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-quoted.png" width="100%" alt="The agent's message followed by four tool lines inside a block quote." /></a></td>
+    <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></a></td>
+  </tr>
 </table>
 
 ### Thread status
