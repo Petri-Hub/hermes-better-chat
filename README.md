@@ -15,7 +15,7 @@
 
 ## About
 
-> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord feel better. Each thread shows whether the agent is working, finished, stuck or waiting for you, and a clearer subagent view shows who is still working and what is going on.
+> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord feel better. Each thread shows whether the agent is working, finished, stuck or waiting for you, a clearer subagent view shows who is still working and what is going on, and the agent's tool messages stay out of the way.
 
 ## Features
 
@@ -83,6 +83,15 @@ When the agent delegates, the rest goes like this:
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
+### Tool messages
+
+Hermes can post a line for each tool the agent runs. The plugin makes those lines easier to live with:
+
+| Improvement | What happens | How to turn it on |
+|---|---|---|
+| **Quoted** | The lines show as a block quote, apart from what the agent says | `quote_tool_progress: true` in the plugin's settings |
+| **Cleared** | The lines are removed once the reply arrives | `cleanup_progress: true` in Hermes' display settings |
+
 ## Philosophy
 
 **Written for the person who asked.**  
@@ -107,6 +116,7 @@ One reaction and at most one extra message per delegation, in small grey text. P
 │   ├── sessions.py      # the conversations being followed, with a size limit
 │   ├── tracker.py       # what is happening, and which reaction that means
 │   ├── render.py        # the subagent list as Discord markdown
+│   ├── tool_progress.py # quotes and clears Hermes' tool messages
 │   └── display.py       # makes Discord match: reactions, posting, editing
 ├── tests                # hooks in, reactions and messages out
 ├── __init__.py          # the entrypoint Hermes loads
@@ -135,6 +145,7 @@ What's already in place:
 - ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
 - ✅ ⏸️ when you stop the agent
 - ✅ A limit on how much is kept in memory
+- ✅ Tool messages quoted, and cleared after the reply
 
 Still open:
 
@@ -171,6 +182,21 @@ plugins:
         language: en
 ```
 
+If you use Hermes' tool messages (`display.tool_progress`), you can also quote them and have them cleared after each reply. Both are off unless you ask:
+
+```yaml
+display:
+  platforms:
+    discord:
+      cleanup_progress: true
+
+plugins:
+  entries:
+    better-chat:
+      settings:
+        quote_tool_progress: true
+```
+
 Then tell your agent how to name its subagents. The list shows the first line of each task the agent hands out, so ask for a short title that anyone can understand. Adding this to its `SOUL.md` does it:
 
 ```markdown
@@ -192,12 +218,14 @@ Your `settings` stay in `config.yaml` for when you enable it again. To get Herme
 ### Things to know
 
 - **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
-- **It uses a few Hermes internals**, mainly the Discord adapter's reaction methods, because the plugin API can add a reaction but not remove one. After upgrading Hermes, send the agent a message and check that the ⏳ still turns into a ✅.
+- **It uses a few Hermes internals.** The plugin API can add a reaction but not remove one, so it uses the Discord adapter's reaction methods. For the tool messages it changes Hermes' classes while the gateway runs. After upgrading Hermes, send the agent a message that needs a tool, and check the ⏳, the ✅ and the tool lines.
+- **Don't quote twice.** If you already patch Hermes to quote its tool messages, remove that patch before turning `quote_tool_progress` on.
+- **Clearing needs no setting in the plugin.** It adds what Hermes v0.23.1 lacks on Discord, `delete_message`, so `cleanup_progress` works. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
 - **⏸️ needs a turn in progress.** If you `/stop` after the agent has replied and only its subagents are running, Hermes doesn't tell the plugin, so you get ⏳ and then usually ✅.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
 - **Memory has a ceiling.** It follows the 256 most recently used conversations. A thread left idle for longer than that is treated as new, so its opening message can end up showing an old ✅ next to the new ⏳.
-- **It doesn't replace tool progress.** If you also want Hermes' own "running terminal…" messages gone, set `display.platforms.discord.tool_progress: off`.
+- **It doesn't replace tool progress.** To never show Hermes' "running terminal…" messages at all, set `display.platforms.discord.tool_progress: off`.
 - **Profiles are independent.** On a gateway that serves several profiles, only the ones that enable the plugin get reactions and lists.
 
 ## Commands
