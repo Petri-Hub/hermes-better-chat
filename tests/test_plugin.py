@@ -627,8 +627,8 @@ def test_notes_move_into_one_section_after_the_reply(folding):
     finish(folding)
 
     [item] = folding.sections
-    assert item["label"] == "📝 2 anotações do caminho"
-    assert item["components"][0]["content"] == "Vou olhar.\n\nVou corrigir."
+    assert item["label"] == "💬 2 comentários durante o trabalho"
+    assert item["components"][0]["content"] == "- Vou olhar.\n- Vou corrigir."
     assert folding.deleted == ["1", "2"]
 
 
@@ -727,7 +727,7 @@ def test_notes_go_between_the_reply_and_its_footer(joining):
     finish(joining)
 
     [components] = joining.edits
-    assert shown(components) == ["Pronto.", "---", "Vou olhar.", "muse-ember-1.1 · 72% · 4m57s"]
+    assert shown(components) == ["Pronto.", "---", "- Vou olhar.", "muse-ember-1.1 · 72% · 4m57s"]
     assert joining.sections == [] and joining.deleted == ["1"]
 
 
@@ -739,8 +739,8 @@ def test_old_notes_are_left_out_when_the_reply_is_long(joining):
     finish(joining)
 
     body, _, notes = shown(joining.edits[0])
-    assert notes.startswith("-# 1 anotação anterior cortada")
-    assert "a" not in notes.split("\n\n", 1)[1] and notes.endswith("c" * 900)
+    assert notes.startswith("-# 1 comentário anterior cortado")
+    assert "a" not in notes.split("\n", 1)[1] and notes.endswith("c" * 900)
     assert len(body) + len(notes) <= 4000
 
 
@@ -767,3 +767,12 @@ def test_quoting_a_rich_message_keeps_its_text(chat):
     chat.fire("pre_gateway_dispatch", event=event, gateway=chat.runner)
 
     assert event.reply_to_text == "Pronto."
+
+
+def test_a_comment_with_several_lines_stays_in_one_bullet(folding):
+    folding.says()
+    folding.narrates("Vou olhar:\nos testes")
+
+    finish(folding)
+
+    assert folding.sections[0]["components"][0]["content"] == "- Vou olhar:\n  os testes"

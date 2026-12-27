@@ -57,8 +57,8 @@ WORDINGS = {
             "🤖 **1 agent stopped**",
             "🤖 **{count} agents finished** · some were stopped",
         ),
-        notes=Phrase("📝 1 note along the way", "📝 {count} notes along the way"),
-        left_out=Phrase("-# 1 earlier note left out", "-# {count} earlier notes left out"),
+        notes=Phrase("💬 1 comment while working", "💬 {count} comments while working"),
+        left_out=Phrase("-# 1 earlier comment left out", "-# {count} earlier comments left out"),
     ),
     "pt-BR": Wording(
         agent="Agente",
@@ -77,9 +77,11 @@ WORDINGS = {
             "🤖 **1 agente parado**",
             "🤖 **{count} agentes terminaram** · alguns foram parados",
         ),
-        notes=Phrase("📝 1 anotação do caminho", "📝 {count} anotações do caminho"),
+        notes=Phrase(
+            "💬 1 comentário durante o trabalho", "💬 {count} comentários durante o trabalho"
+        ),
         left_out=Phrase(
-            "-# 1 anotação anterior cortada", "-# {count} anotações anteriores cortadas"
+            "-# 1 comentário anterior cortado", "-# {count} comentários anteriores cortados"
         ),
     ),
 }

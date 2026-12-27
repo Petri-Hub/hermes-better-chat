@@ -30,6 +30,7 @@ SILENT = 1 << 12
 COLLAPSIBLE = 24
 TEXT_DISPLAY = 10
 SEPARATOR = 14
+LARGE_SPACING = 2
 MAX_TEXT = 4000
 # Below this there is no room worth opening in the reply.
 MIN_NOTES = 200
@@ -123,7 +124,7 @@ async def fold_notes(adapter: Any, chat_id: str, reply: str, wording: Wording) -
     if not notes:
         return
     channel_id = notes[0].channel_id
-    texts = [note.text.strip() for note in notes]
+    texts = [_bullet(note.text) for note in notes]
     label = wording.notes.format(len(notes))
     try:
         if not (sent_reply and await _join_reply(adapter, *sent_reply, label, texts, wording)):
@@ -202,7 +203,7 @@ def _text(content: str) -> dict:
 
 
 def _divider() -> dict:
-    return {"type": SEPARATOR, "divider": True}
+    return {"type": SEPARATOR, "divider": True, "spacing": LARGE_SPACING}
 
 
 def _collapsible(label: str, text: str) -> dict:
@@ -228,6 +229,10 @@ def _reply_message(components: list[dict]) -> dict:
     }
 
 
+def _bullet(text: str) -> str:
+    return "- " + text.strip().replace("\n", "\n  ")
+
+
 def _split_footer(content: str) -> tuple[str, str]:
     body, separator, last = content.rstrip().rpartition("\n")
     parts = last.split(FOOTER_SEPARATOR)
@@ -238,13 +243,13 @@ def _split_footer(content: str) -> tuple[str, str]:
 
 def _newest(texts: list[str], room: int, wording: Wording) -> str:
     """The latest notes that fit, saying how many earlier ones were left out."""
-    if len(whole := "\n\n".join(texts)) <= room:
+    if len(whole := "\n".join(texts)) <= room:
         return whole
     for dropped in range(1, len(texts)):
-        kept = "\n\n".join([wording.left_out.format(dropped), *texts[dropped:]])
+        kept = "\n".join([wording.left_out.format(dropped), *texts[dropped:]])
         if len(kept) <= room:
             return kept
-    header = f"{wording.left_out.format(len(texts) - 1)}\n\n…" if len(texts) > 1 else "…"
+    header = f"{wording.left_out.format(len(texts) - 1)}\n- …" if len(texts) > 1 else "- …"
     return header + texts[-1][-(room - len(header)) :]
 
 
@@ -254,8 +259,8 @@ def _pages(texts: list[str]) -> list[str]:
     for text in texts:
         for start in range(0, len(text), MAX_TEXT):
             part = text[start : start + MAX_TEXT]
-            if pages and len(pages[-1]) + len(part) + 2 <= MAX_TEXT:
-                pages[-1] += f"\n\n{part}"
+            if pages and len(pages[-1]) + len(part) + 1 <= MAX_TEXT:
+                pages[-1] += f"\n{part}"
             else:
                 pages.append(part)
     return pages
