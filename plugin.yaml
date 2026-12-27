@@ -1,6 +1,23 @@
 name: better-chat
 version: 0.1.0
-description: A status reaction on your message and a live list of subagents, on Discord.
+description: Better chats with your Hermes agent on Discord, where anyone can see at a glance what it's doing.
+author: Petri-Hub
+license: MIT
+homepage: https://github.com/Petri-Hub/hermes-better-chat
+tags:
+  - discord
+  - chat
+  - status
+  - reactions
+  - subagents
+config_schema:
+  language:
+    type: str
+    default: en
+    choices:
+      - en
+      - pt-BR
+    description: Language of the subagent list.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission
