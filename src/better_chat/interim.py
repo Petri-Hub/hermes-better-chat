@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 # Set on the adapters whose profile asked for folding, and holds their notes by conversation.
 NOTES = "_better_chat_notes"
 PENDING = "_better_chat_pending"
+# Set on the adapters whose profile asked for the restyled footer.
+PRETTY_FOOTER = "_better_chat_footer"
 WRAPPED = "_better_chat_wrapped"
 MAX_CHATS = 256
 MAX_NOTES_PER_CHAT = 200
@@ -164,13 +166,16 @@ async def _send_reply(
     async def plain(text: str, anchor: str | None) -> Any:
         return await send(chat_id, text, reply_to=anchor, metadata=metadata)
 
+    # What goes out when the reply carries no sections.
+    styled = _restyle_footer(content) if getattr(adapter, PRETTY_FOOTER, False) else content
+
     waiting = getattr(adapter, PENDING).get(chat_id)
     if waiting is None:
-        return await plain(content, reply_to)
+        return await plain(styled, reply_to)
     chats = getattr(adapter, NOTES)
     notes = _notes_to_fold(chats.get(chat_id, []), waiting)
     if not (notes or waiting.extras.thoughts or waiting.extras.stats):
-        return await plain(content, reply_to)
+        return await plain(styled, reply_to)
 
     # The sections go in the last message of a long reply.
     chunks = adapter._cap_split_chunks(
@@ -180,7 +185,7 @@ async def _send_reply(
     footer = render_footer(footer) if footer else ""
     room = MAX_TEXT - len(body) - len(footer)
     if room - len(waiting.extras.stats) < MIN_ROOM:
-        return await plain(content, reply_to)
+        return await plain(styled, reply_to)
 
     ids: list[str] = []
     for chunk in chunks[:-1]:
@@ -198,7 +203,7 @@ async def _send_reply(
         ids.append(str((await _post(adapter, channel_id, payload))["id"]))
     except Exception as error:
         logger.warning("better-chat: could not put the sections in the reply: %s", error)
-        return await plain(chunks[-1], anchor)
+        return await plain(_restyle_footer(chunks[-1]), anchor)
 
     getattr(adapter, PENDING).pop(chat_id, None)
     chats.pop(chat_id, None)
@@ -206,6 +211,11 @@ async def _send_reply(
     await _record(adapter, channel_id, reply_to, result, content, metadata)
     await _delete(adapter, notes)
     return result
+
+
+def _restyle_footer(text: str) -> str:
+    body, footer = split_footer(text)
+    return f"{body}\n\n{render_footer(footer)}" if footer else text
 
 
 def _sent(ids: list[str]) -> Any:

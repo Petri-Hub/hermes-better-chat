@@ -22,15 +22,24 @@ def register(ctx: Any) -> None:
     show_thinking = ctx.get_config("show_thinking", False) is True
     show_stats = ctx.get_config("show_turn_stats", False) is True
     sections = fold_notes or show_thinking or show_stats
+    pretty_footer = ctx.get_config("pretty_footer", False) is True
 
     plugin = BetterChat(
         wording=WORDINGS.get(language, WORDINGS[DEFAULT_LANGUAGE]),
         current_session_key=lambda: get_session_env("HERMES_SESSION_KEY"),
-        prepare_adapter=partial(prepare_adapter, quoted=quoted, sections=sections),
+        prepare_adapter=partial(
+            prepare_adapter, quoted=quoted, sections=sections, pretty_footer=pretty_footer
+        ),
         fold_notes=fold_notes,
         show_thinking=show_thinking,
         show_stats=show_stats,
+        min_tool_calls=_count(ctx.get_config("details_min_tool_calls", 0)),
+        min_seconds=_count(ctx.get_config("details_min_seconds", 0)),
     )
 
     for hook, callback in plugin.hooks().items():
         ctx.register_hook(hook, callback)
+
+
+def _count(value: Any) -> int:
+    return value if isinstance(value, int) and value > 0 else 0

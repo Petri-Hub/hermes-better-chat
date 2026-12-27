@@ -32,6 +32,8 @@ class BetterChat:
         fold_notes: bool = False,
         show_thinking: bool = False,
         show_stats: bool = False,
+        min_tool_calls: int = 0,
+        min_seconds: int = 0,
     ):
         self._wording = wording
         self._current_session_key = current_session_key
@@ -40,6 +42,8 @@ class BetterChat:
         self._fold_notes = fold_notes
         self._show_thinking = show_thinking
         self._show_stats = show_stats
+        self._min_tool_calls = min_tool_calls
+        self._min_seconds = min_seconds
         self._lock = threading.Lock()
         self._inbox = Inbox()
         self._sessions = Sessions(self._new_session)
@@ -140,15 +144,23 @@ class BetterChat:
 
     def _extras(self, session: Session) -> Extras:
         log = session.log
-        # A reply that took no tools is left as a plain message.
+        seconds = self._clock() - log.started_at
+        if not self._is_worth_detailing(log.tool_uses.total(), seconds):
+            return Extras(fold_notes=False)
+        # A reply that took no tools has nothing to report but its comments.
         if not log.tool_uses:
             return Extras(self._fold_notes)
         thoughts = tuple(log.thoughts) if self._show_thinking else ()
         if not self._show_stats:
             return Extras(self._fold_notes, thoughts)
-        seconds = self._clock() - log.started_at
         stats = statistics(log, seconds, self._wording.stats)
         return Extras(self._fold_notes, thoughts, stats)
+
+    def _is_worth_detailing(self, tool_calls: int, seconds: float) -> bool:
+        """Whether the turn reaches either of the configured sizes, or none is configured."""
+        sizes = [(tool_calls, self._min_tool_calls), (seconds, self._min_seconds)]
+        wanted = [value >= minimum for value, minimum in sizes if minimum]
+        return any(wanted) or not wanted
 
     def on_model_called(
         self,

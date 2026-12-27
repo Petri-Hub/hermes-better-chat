@@ -886,3 +886,31 @@ def test_a_reply_that_used_no_tools_stays_plain(detailed):
     finish(detailed, send="Oi!")
 
     assert detailed.edits == [] and detailed.sections == []
+
+
+@pytest.mark.parametrize(
+    "tools, seconds, shown",
+    [(1, 10, False), (5, 10, True), (1, 60, True)],
+)
+def test_sections_wait_for_a_turn_big_enough(detailed, tools, seconds, shown):
+    detailed.plugin._min_tool_calls, detailed.plugin._min_seconds = 5, 60
+    detailed.says()
+    detailed.narrates("Vou olhar.")
+    works(detailed, tools=("terminal",) * tools)
+    detailed.now = seconds
+
+    finish(detailed, send="Pronto.")
+
+    assert bool(detailed.edits) is shown
+    assert detailed.deleted == (["1"] if shown else [])
+
+
+def test_a_plain_reply_gets_the_new_footer(joining):
+    joining.adapter._better_chat_footer = True
+    joining.says()
+
+    finish(joining, send="Oi!\n\nmuse-ember-1.1 · 8% · 1s")
+
+    [reply] = joining.posted
+    assert reply == "Oi!\n\n-# 🤖 Muse Ember 1.1 ・ 🧠 8% ・ ⏱️ 1s"
+    assert joining.edits == []

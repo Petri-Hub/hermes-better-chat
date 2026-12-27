@@ -136,6 +136,8 @@ All three are off until you turn them on:
 - **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
 - **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
 - **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a collapsed section of it, between its text and the footer, which gets a readable model name and an icon for each value, which you can open to read them. When they don't fit, the oldest are left out, and a line says how many.
+- **Only on longer tasks:** `details_min_tool_calls` and `details_min_seconds` keep the sections for turns that reach either one. Shorter turns keep their notes as messages.
+- **Footer:** `pretty_footer: true` restyles Hermes' footer on every reply, with icons and a readable model name.
 - **Reasoning and statistics:** `show_thinking: true` adds the model's latest reasoning, and `show_turn_stats: true` adds where the turn's time went, the tools it used, what failed and which files its file tools changed. Both are collapsed, appear only on replies that used tools, and are off by default because they show technical detail. A task that fails or that you stop keeps them as they are.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.

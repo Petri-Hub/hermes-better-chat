@@ -10,7 +10,7 @@ import functools
 import logging
 from typing import Any
 
-from .interim import prepare_notes
+from .interim import PRETTY_FOOTER, prepare_notes
 
 logger = logging.getLogger(__name__)
 
@@ -87,8 +87,13 @@ def wrap_progress_methods(mixin: type) -> bool:
     return True
 
 
-def prepare_adapter(adapter: Any, quoted: bool, sections: bool = False) -> None:
+def prepare_adapter(
+    adapter: Any, quoted: bool, sections: bool = False, pretty_footer: bool = False
+) -> None:
     """Apply the changes a profile asked for to its Discord adapter."""
+    # There is no adapter while Discord is disconnected.
+    if adapter is None:
+        return
     try:
         from gateway.platforms.base import BasePlatformAdapter
 
@@ -98,7 +103,9 @@ def prepare_adapter(adapter: Any, quoted: bool, sections: bool = False) -> None:
 
             if wrap_progress_methods(GatewayTurnProgressMixin):
                 setattr(adapter, QUOTE_FLAG, True)
-        if sections:
+        if pretty_footer:
+            setattr(adapter, PRETTY_FOOTER, True)
+        if sections or pretty_footer:
             from gateway.stream_consumer import GatewayStreamConsumer
 
             prepare_notes(adapter, GatewayStreamConsumer)

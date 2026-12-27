@@ -34,6 +34,18 @@ config_schema:
     type: bool
     default: false
     description: Add where the turn's time went, its tools, failures and file changes to the reply.
+  details_min_tool_calls:
+    type: int
+    default: 0
+    description: Show the collapsed sections only from this many tool calls. 0 ignores it.
+  details_min_seconds:
+    type: int
+    default: 0
+    description: Show the collapsed sections only from turns this long. 0 ignores it.
+  pretty_footer:
+    type: bool
+    default: false
+    description: Restyle Hermes' footer with icons and a readable model name.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission
