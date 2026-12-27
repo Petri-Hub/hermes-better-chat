@@ -27,9 +27,22 @@ Hermes reports what happens through hooks. The plugin keeps track of each conver
 
 ## Features
 
-<p align="center">
-  <img src="assets/working.png" width="100%" alt="On the left, a Discord message with an hourglass reaction and the thread the agent opened. On the right, inside the thread, the agent's reply and a list of three subagents: one done, two still working." />
-</p>
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong><a href="#thread-status">Thread status →</a></strong><br>
+      One reaction on your message that says where things stand.
+    </td>
+    <td align="center" width="50%">
+      <strong><a href="#subagent-view">Subagent view →</a></strong><br>
+      A live list of who is doing what, under the agent's reply.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#thread-status"><img src="assets/thread-status.png" width="100%" alt="A Discord message with an hourglass reaction and the thread the agent opened under it." /></a></td>
+    <td align="center" valign="top"><a href="#subagent-view"><img src="assets/subagents-working.png" width="100%" alt="The agent's reply inside the thread, followed by a list of three subagents: one done, two still working." /></a></td>
+  </tr>
+</table>
 
 ### Thread status
 
@@ -43,6 +56,12 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏸️ | You stopped it with `/stop` while it was working on its reply |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
+**The agent needs you.** A question turns the reaction into a question mark until you answer. A reply counts as a question when its last line ends with `?`.
+
+<p align="center">
+  <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
+</p>
+
 ### Subagent view
 
 When the agent delegates, the rest goes like this:
@@ -53,27 +72,24 @@ When the agent delegates, the rest goes like this:
 4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
 5. The agent writes up the result, and only then does your message get its ✅.
 
-### What it looks like
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>All done</strong><br>
+      The header gives the total time, and the lines stay.
+    </td>
+    <td align="center" width="50%">
+      <strong>One failed</strong><br>
+      You can see which agent didn't work.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/subagents-done.png" width="100%" alt="The finished list, headed '3 agents finished in 4 min', above the agent's answer." /></td>
+    <td align="center" valign="top"><img src="assets/subagents-failed.png" width="100%" alt="The list where the cape subagent failed. Its line shows a cross and 'didn't work'." /></td>
+  </tr>
+</table>
 
-**All done.** The header gives the total time and the lines stay above the answer.
-
-<p align="center">
-  <img src="assets/done.png" width="100%" alt="The same conversation finished: a check mark on the message, and the list collapsed to '3 agents finished in 4 min'." />
-</p>
-
-**One subagent failed.** The lines stay, so you can see which agent didn't work.
-
-<p align="center">
-  <img src="assets/failed.png" width="100%" alt="The same conversation where the cape subagent failed. Its line shows a cross and 'didn't work'." />
-</p>
-
-**The agent needs you.** A question turns the reaction into a question mark until you answer. A reply counts as a question when its last line ends with `?`.
-
-<p align="center">
-  <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
-</p>
-
-Each image shows the channel on the left and the thread the agent opened on the right. They're renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
+The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
 ## Philosophy
 
