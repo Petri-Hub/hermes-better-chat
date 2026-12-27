@@ -154,9 +154,6 @@ class BetterChat:
         self,
         session_id: str = "",
         api_duration: float = 0.0,
-        usage: dict | None = None,
-        context_length: int | None = None,
-        model: str = "",
         assistant_message: Any = None,
         **_: Any,
     ) -> None:
@@ -164,7 +161,7 @@ class BetterChat:
             # Subagents call the model under their own session ids, so they are not counted.
             session = self._sessions.by_agent(session_id)
             if session:
-                session.log.add_call(api_duration, usage, context_length, model, assistant_message)
+                session.log.add_call(api_duration, assistant_message)
 
     def on_model_failed(self, session_id: str = "", **_: Any) -> None:
         with self._lock:
@@ -179,12 +176,14 @@ class BetterChat:
         result: Any = None,
         duration_ms: float | None = None,
         status: str = "",
+        error_message: str | None = None,
+        args: Any = None,
         **_: Any,
     ) -> None:
         with self._lock:
             session = self._sessions.by_agent(session_id)
             if session:
-                session.log.add_tool(tool_name, duration_ms, status)
+                session.log.add_tool(tool_name, duration_ms, status, error_message or "", args)
         if tool_name not in (CLARIFY_TOOL, DELEGATE_TOOL):
             return
         with self._lock:

@@ -30,23 +30,13 @@ class Phrase:
 class StatsWording:
     title: str
     time: str
-    total: str
-    model_time: str
+    thinking: str
     tool_time: str
-    slowest_call: str
-    context: str
-    tokens: str
-    input: str
-    cached: str
-    output: str
-    reasoning: str
     tools: str
+    errors: str
+    files: str
     others: str
-    slowest_tool: str
-    model: str
-    calls: str
     api_errors: str
-    decimal: str
 
 
 @dataclass(frozen=True)
@@ -91,24 +81,14 @@ WORDINGS = {
         ),
         stats=StatsWording(
             title="📊 Statistics",
-            time="**⏱️ Time**",
-            total="Total",
-            model_time="Model",
+            time="Where the time went",
+            thinking="Thinking",
             tool_time="Tools",
-            slowest_call="Slowest model call",
-            context="**📏 Context**",
-            tokens="**🪙 Tokens**",
-            input="Input",
-            cached="From cache",
-            output="Output",
-            reasoning="Reasoning",
-            tools="**🔧 Tools** ({count}, errors: {errors})",
-            others="+{count} other tools",
-            slowest_tool="Slowest",
-            model="**🤖 Model**",
-            calls="Calls",
-            api_errors="Failed calls",
-            decimal=".",
+            tools="Tools used",
+            errors="What failed",
+            files="Files changed",
+            others="+{count} more",
+            api_errors="failed model calls: {count}",
         ),
     ),
     "pt-BR": Wording(
@@ -136,24 +116,14 @@ WORDINGS = {
         ),
         stats=StatsWording(
             title="📊 Estatísticas",
-            time="**⏱️ Tempo**",
-            total="Total",
-            model_time="Modelo",
+            time="Onde foi o tempo",
+            thinking="Pensando",
             tool_time="Ferramentas",
-            slowest_call="Chamada mais lenta do modelo",
-            context="**📏 Contexto**",
-            tokens="**🪙 Tokens**",
-            input="Entrada",
-            cached="Vindo do cache",
-            output="Saída",
-            reasoning="Raciocínio",
-            tools="**🔧 Ferramentas** ({count}, erros: {errors})",
-            others="+{count} outras ferramentas",
-            slowest_tool="Mais lenta",
-            model="**🤖 Modelo**",
-            calls="Chamadas",
-            api_errors="Chamadas com erro",
-            decimal=",",
+            tools="O que foi usado",
+            errors="O que deu errado",
+            files="Arquivos alterados",
+            others="+{count} outros",
+            api_errors="chamadas ao modelo com erro: {count}",
         ),
     ),
 }

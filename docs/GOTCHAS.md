@@ -6,7 +6,7 @@
 - **Folding notes is for replies that aren't streamed.** With Hermes' `streaming` on, the text between tools is part of the stream and stays as it is. It also needs a Discord client that shows collapsible sections, which Discord added in December 2026.
 - **A reply with notes becomes a rich message.** Discord allows 4,000 characters in one, so the oldest notes are left out when the reply is long, and it loses its link previews. Replies with files get the section underneath instead.
 - **Reasoning can repeat anything the agent read**, secrets included. Only turn `show_thinking` on where everyone in the channel may see that. It stays empty with models that don't return their reasoning.
-- **Statistics cover the agent's own turn.** Subagents' model calls and tools are not counted.
+- **Statistics cover the agent's own turn.** Subagents' model calls and tools are not counted. Files changed through `terminal` commands are not listed, and error lines can show paths.
 - **Clearing needs no setting in the plugin.** It adds what Hermes v0.23.1 lacks on Discord, `delete_message`, so `cleanup_progress` works. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.

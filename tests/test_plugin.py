@@ -824,9 +824,30 @@ def test_a_reply_carries_comments_reasoning_and_statistics(detailed):
     assert text_of(comments) == "- Vou olhar."
     assert text_of(thinking) == "- Preciso olhar os testes."
     assert "description" not in stats
-    for line in ("Total: **1m40s**", "▰▰▰▱▱▱▱▱▱▱ 30% 30s", "72% (144k / 200k)", "cache: 50%"):
-        assert line in text_of(stats)
-    assert "- `terminal`: 2× · 4s" in text_of(stats)
+    body = text_of(stats)
+    assert "**Onde foi o tempo**\n```\n" in body
+    assert "Pensando     ███░░░░░░░  30s" in body
+    assert "terminal   2×  4s" in body
+    assert "deu errado" not in body and "alterados" not in body
+
+
+def test_statistics_list_what_failed_and_what_changed(detailed):
+    detailed.says()
+    works(detailed, tools=())
+    for tool, more in (
+        ("terminal", {"status": "error", "error_message": "command not found: rokit\nmore"}),
+        ("write_file", {"args": {"path": "a.md", "content": "um\ndois"}}),
+        ("patch", {"args": {"path": "b.py", "old_string": "x\ny", "new_string": "x\nz\nw"}}),
+        ("patch", {"args": {"patch": "*** Update File: c.py\n@@\n-old\n+new"}}),
+    ):
+        detailed.fire("post_tool_call", tool_name=tool, session_id=PARENT, **more)
+    Reply(detailed, "Pronto.")
+
+    finish(detailed)
+
+    body = text_of(items(detailed.edits[0])[-1])
+    assert "```\nterminal: command not found: rokit\n```" in body
+    assert "```diff\n+2    a.md\n+2    b.py\n-1    b.py\n+1    c.py\n-1    c.py\n```" in body
 
 
 def test_reasoning_gets_a_fifth_of_the_room_when_both_are_long(detailed):

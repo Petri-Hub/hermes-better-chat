@@ -33,7 +33,7 @@ config_schema:
   show_turn_stats:
     type: bool
     default: false
-    description: Add time, tokens and tool use of the turn to the reply, in a collapsed section.
+    description: Add where the turn's time went, its tools, failures and file changes to the reply.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission

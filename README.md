@@ -136,14 +136,14 @@ All three are off until you turn them on:
 - **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
 - **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
 - **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a collapsed section of it, between its text and the footer, which you can open to read them. When they don't fit, the oldest are left out, and a line says how many.
-- **Reasoning and statistics:** `show_thinking: true` adds the model's latest reasoning, and `show_turn_stats: true` adds the time, context, tokens and tools of the turn. Both are collapsed, appear only on replies that used tools, and are off by default because they show technical detail. A task that fails or that you stop keeps them as they are.
+- **Reasoning and statistics:** `show_thinking: true` adds the model's latest reasoning, and `show_turn_stats: true` adds where the turn's time went, the tools it used, what failed and which files its file tools changed. Both are collapsed, appear only on replies that used tools, and are off by default because they show technical detail. A task that fails or that you stop keeps them as they are.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
 ## Philosophy
 
 **Written for the person who asked.**  
-Unless you turn statistics or reasoning on: no tool names, file paths, prompts or token counts. If someone who has never programmed wouldn't say it, it doesn't show up.
+Unless you turn statistics or reasoning on: no tool names, file paths, errors or prompts. If someone who has never programmed wouldn't say it, it doesn't show up.
 
 **Done means done.**  
 A check mark that appears before the work is finished is worse than no check mark, because people stop trusting it.
