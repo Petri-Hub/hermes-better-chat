@@ -34,9 +34,42 @@
     <td align="center" valign="top"><a href="#thread-status"><img src="assets/thread-status.png" width="100%" alt="A Discord message with an hourglass reaction and the thread the agent opened under it." /></a></td>
     <td align="center" valign="top"><a href="#subagent-view"><img src="assets/subagents-working.png" width="100%" alt="The agent's reply inside the thread, followed by a list of three subagents: one done, two still working." /></a></td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong><a href="#tool-messages">Quoted tool messages →</a></strong><br>
+      The agent's tool lines, set apart from what it says.
+    </td>
+    <td align="center" width="50%">
+      <strong><a href="#tool-messages">Cleared tool messages →</a></strong><br>
+      Once the reply arrives, only the conversation stays.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-quoted.png" width="100%" alt="The agent's message followed by four tool lines inside a block quote." /></a></td>
+    <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></a></td>
+  </tr>
 </table>
 
 ### Thread status
+
+One reaction on your message that tells whether the agent is working, done, stuck, paused or waiting for you.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Done</strong><br>
+      A check mark, only once the answer is in the thread.
+    </td>
+    <td align="center" width="50%">
+      <strong>Needs you</strong><br>
+      A question mark until you answer. A reply that ends with <code>?</code> counts.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/thread-done.png" width="100%" alt="A Discord message with a check mark reaction and its finished thread." /></td>
+    <td align="center" valign="top"><img src="assets/thread-question.png" width="100%" alt="A Discord message with a question mark reaction and its thread." /></td>
+  </tr>
+</table>
 
 The reaction sits on the message that opened the thread, because that is the one the channel shows, so a glance down the channel tells the state of every thread. Outside a thread it goes on the last message you sent.
 
@@ -48,21 +81,9 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏸️ | You stopped it with `/stop` while it was working on its reply |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
-**The agent needs you.** A question turns the reaction into a question mark until you answer. A reply counts as a question when its last line ends with `?`.
-
-<p align="center">
-  <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
-</p>
-
 ### Subagent view
 
-When the agent delegates, the rest goes like this:
-
-1. The agent replies as usual.
-2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
-3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
-4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
-5. The agent writes up the result, and only then does your message get its ✅.
+A small live list under the agent's reply that shows who is still working, on what, and how it went.
 
 <table>
   <tr>
@@ -81,16 +102,41 @@ When the agent delegates, the rest goes like this:
   </tr>
 </table>
 
-The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
+When the agent delegates, it goes like this:
+
+1. The agent replies as usual.
+2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
+3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
+4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
+5. The agent writes up the result, and only then does your message get its ✅.
 
 ### Tool messages
 
-Hermes can post a line for each tool the agent runs. The plugin makes those lines easier to live with:
+Hermes can post a line for each tool the agent runs. These two improvements keep those lines from getting in the way of the conversation.
 
-| Improvement | What happens | How to turn it on |
-|---|---|---|
-| **Quoted** | The lines show as a block quote, apart from what the agent says | `quote_tool_progress: true` in the plugin's settings |
-| **Cleared** | The lines are removed once the reply arrives | `cleanup_progress: true` in Hermes' display settings |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Quoted</strong><br>
+      Set apart from what the agent says.
+    </td>
+    <td align="center" width="50%">
+      <strong>Cleared</strong><br>
+      Removed once the reply arrives.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/tools-quoted.png" width="100%" alt="The agent's message followed by four tool lines inside a block quote." /></td>
+    <td align="center" valign="top"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></td>
+  </tr>
+</table>
+
+Both are off until you turn them on:
+
+- **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
+- **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
+
+The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
 ## Philosophy
 
@@ -108,7 +154,9 @@ One reaction and at most one extra message per delegation, in small grey text. P
 ```sh
 ├── .github/workflows    # lint and tests on every pull request
 ├── assets               # the diagram, as an editable Excalidraw file and its SVG, and the screenshots
-├── docs/DESIGN.md       # decisions, and what was verified against Hermes
+├── docs
+│   ├── DESIGN.md        # decisions, and what was verified against Hermes
+│   └── GOTCHAS.md       # limits and things that can surprise you
 ├── src/better_chat
 │   ├── __init__.py      # reads the settings and registers the hooks
 │   ├── plugin.py        # turns Hermes hooks into events
@@ -158,7 +206,6 @@ Still open:
 ### Prerequisites
 
 - [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) v0.23.1, with Discord already working
-- To work on the plugin: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/)
 
 ### Setup
 
@@ -215,18 +262,7 @@ hermes plugins disable better-chat
 
 Your `settings` stay in `config.yaml` for when you enable it again. To get Hermes' own 👀 and ✅ back, set `discord.reactions: true`.
 
-### Things to know
-
-- **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
-- **It uses a few Hermes internals.** The plugin API can add a reaction but not remove one, so it uses the Discord adapter's reaction methods. For the tool messages it changes Hermes' classes while the gateway runs. After upgrading Hermes, send the agent a message that needs a tool, and check the ⏳, the ✅ and the tool lines.
-- **Don't quote twice.** If you already patch Hermes to quote its tool messages, remove that patch before turning `quote_tool_progress` on.
-- **Clearing needs no setting in the plugin.** It adds what Hermes v0.23.1 lacks on Discord, `delete_message`, so `cleanup_progress` works. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
-- **⏸️ needs a turn in progress.** If you `/stop` after the agent has replied and only its subagents are running, Hermes doesn't tell the plugin, so you get ⏳ and then usually ✅.
-- **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
-- **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
-- **Memory has a ceiling.** It follows the 256 most recently used conversations. A thread left idle for longer than that is treated as new, so its opening message can end up showing an old ✅ next to the new ⏳.
-- **It doesn't replace tool progress.** To never show Hermes' "running terminal…" messages at all, set `display.platforms.discord.tool_progress: off`.
-- **Profiles are independent.** On a gateway that serves several profiles, only the ones that enable the plugin get reactions and lists.
+Before relying on it, read the [gotchas](docs/GOTCHAS.md).
 
 ## Commands
 
