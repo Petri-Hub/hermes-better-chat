@@ -9,7 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .display import Display
-from .inbox import Inbox
+from .inbox import PLATFORM, Inbox
 from .render import Wording
 from .sessions import Session, Sessions
 from .tracker import Conversation, Subagent, ends_with_question
@@ -25,10 +25,12 @@ class BetterChat:
         wording: Wording,
         current_session_key: Callable[[], str],
         clock: Callable[[], float] = time.monotonic,
+        prepare_adapter: Callable[[Any], None] = lambda adapter: None,
     ):
         self._wording = wording
         self._current_session_key = current_session_key
         self._clock = clock
+        self._prepare_adapter = prepare_adapter
         self._lock = threading.Lock()
         self._inbox = Inbox()
         self._sessions = Sessions(self._new_session)
@@ -48,6 +50,9 @@ class BetterChat:
         }
 
     def on_message_received(self, event: Any, gateway: Any, **_: Any) -> None:
+        # Before the turn starts: Hermes decides then how to show its tool messages.
+        if event.source.platform.value == PLATFORM:
+            self._prepare_adapter(gateway._delivery_adapter_for(event.source))
         with self._lock:
             self._inbox.receive(event, gateway)
 

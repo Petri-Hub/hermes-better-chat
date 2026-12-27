@@ -16,7 +16,7 @@ How the files fit together ([editable source](../assets/how-it-works.excalidraw)
 
 In: the reaction and the subagent list, on Discord.
 
-Out: tool progress, other platforms, percentages, cancelling a subagent.
+Out: other platforms, percentages, cancelling a subagent.
 
 ## How it maps to Hermes
 
@@ -30,6 +30,8 @@ Out: tool progress, other platforms, percentages, cancelling a subagent.
 | That subagent finished | `on_session_end` hook for the child's `session_id` |
 | That subagent's final status | `subagent_stop` hook (`child_status`), after the whole batch |
 | The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running |
+| Quote the tool messages | Wraps `_send_progress_text`, `_edit_progress_message` and `_progress_edit_state` of `GatewayTurnProgressMixin`, only for adapters flagged by a profile that set `quote_tool_progress` |
+| Remove the tool messages after the reply | Hermes' `display.cleanup_progress`, after adding `delete_message` to the Discord adapter class when it has none |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
@@ -96,3 +98,5 @@ Also checked the same way:
 - A multiplexed gateway with two profiles and the plugin enabled in one: only that profile's bot reacted.
 
 Not checked yet: a real Discord server.
+
+On 2026-12-27, the tool message changes were checked in `nousresearch/hermes-agent:v0.23.1` with no network: the plugin loaded through Hermes' plugin manager, the real classes sent and edited tool messages through fake network calls, a flagged adapter got quotes and an unflagged one didn't, and the added `delete_message` ran. No model or real Discord server was involved.

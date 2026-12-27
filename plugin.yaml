@@ -18,6 +18,10 @@ config_schema:
       - en
       - pt-BR
     description: Language of the subagent list.
+  quote_tool_progress:
+    type: bool
+    default: false
+    description: Show Hermes' tool messages as a quote.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission
