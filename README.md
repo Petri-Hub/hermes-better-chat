@@ -117,6 +117,7 @@ You need Hermes Agent v0.23.1 with Discord already working.
 - **It uses a few Hermes internals**, mainly the Discord adapter's reaction methods, because the plugin API can add a reaction but not remove one. After upgrading Hermes, send the agent a message and check that the ⏳ still turns into a ✅.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
+- **Memory has a ceiling.** It follows the 256 most recently used conversations. A thread left idle for longer than that is treated as new, so its opening message can end up showing an old ✅ next to the new ⏳.
 - **It doesn't replace tool progress.** If you also want Hermes' own "running terminal…" messages gone, set `display.platforms.discord.tool_progress: off`.
 - **Profiles are independent.** On a gateway that serves several profiles, only the ones that enable the plugin get reactions and lists.
 
@@ -139,6 +140,8 @@ You need Hermes Agent v0.23.1 with Discord already working.
 ├── __init__.py          # entrypoint Hermes loads
 ├── src/better_chat/
 │   ├── plugin.py        # turns Hermes hooks into events
+│   ├── inbox.py         # matches a Discord message to its session
+│   ├── sessions.py      # the conversations being followed, with a size limit
 │   ├── tracker.py       # what is happening, and which reaction that means
 │   ├── render.py        # the subagent list as Discord markdown
 │   └── display.py       # makes Discord match: reactions, posting, editing

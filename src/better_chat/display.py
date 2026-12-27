@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 
 
 class Display:
-    def __init__(self, state_lock: threading.Lock, wording: Wording):
-        self.conversation = Conversation()
+    def __init__(self, conversation: Conversation, state_lock: threading.Lock, wording: Wording):
+        self._conversation = conversation
         self._state_lock = state_lock
         self._wording = wording
         self._io_lock = asyncio.Lock()
@@ -43,7 +43,7 @@ class Display:
 
     def reveal_lists_after_reply(self, session_key: str) -> None:
         """Post new lists once Hermes has sent the reply, so they appear under it."""
-        if all(batch.visible for batch in self.conversation.batches):
+        if all(batch.visible for batch in self._conversation.batches):
             return
         try:
             self._adapter.register_post_delivery_callback(
@@ -57,17 +57,17 @@ class Display:
 
     def _reveal_lists(self) -> None:
         with self._state_lock:
-            for batch in self.conversation.batches:
+            for batch in self._conversation.batches:
                 batch.visible = True
         self.refresh()
 
     async def _reconcile(self) -> None:
         async with self._io_lock:
             with self._state_lock:
-                target, reaction = self._target, self.conversation.reaction
+                target, reaction = self._target, self._conversation.reaction
                 lists = [
                     (batch, render_batch(batch, self._wording), batch.finished)
-                    for batch in self.conversation.batches
+                    for batch in self._conversation.batches
                     if batch.visible
                 ]
             await self._show_reaction(target, reaction)
@@ -108,8 +108,8 @@ class Display:
 
     def _forget_if_picked_up(self, batch: Batch) -> None:
         with self._state_lock:
-            if batch.picked_up and batch in self.conversation.batches:
-                self.conversation.batches.remove(batch)
+            if batch.picked_up and batch in self._conversation.batches:
+                self._conversation.batches.remove(batch)
 
 
 def _same_reaction(first: tuple[Any, Reaction] | None, second: tuple[Any, Reaction] | None) -> bool:

@@ -30,6 +30,21 @@ Out: tool progress, other platforms, percentages, cancelling a subagent.
 
 The plugin API has `add_reaction` but no way to remove one, which is why the adapter is used directly. `_add_reaction`, `_remove_reaction`, `runner._gateway_loop` and `runner._delivery_adapter_for` are private to Hermes, so they are the first things to check after an upgrade.
 
+## Memory
+
+A gateway runs for weeks and Hermes has no hook for "this conversation is over", so everything the plugin keeps has a limit:
+
+| What | Limit |
+|---|---|
+| Sessions | 256, dropping the least recently used idle one first |
+| Messages seen or admitted, waiting for a turn | 256 of each |
+| Subagent lists per session | 16. Each is forgotten once it is shown and its results are picked up |
+| Subagents still being dispatched | Cleared when the next turn starts |
+
+Sessions are found by scanning those 256, not through extra indexes by session id. There is then nothing to clean up separately when one is dropped.
+
+A dropped session also forgets which reaction it added. If its thread is used again, the new reaction is added next to the old one, the same as after a gateway restart.
+
 ## Things that would be easy to get wrong
 
 **`subagent_stop` is the wrong hook for progress.** It fires for every child only once the last has finished. Three subagents answering after 3, 10 and 18 seconds:
