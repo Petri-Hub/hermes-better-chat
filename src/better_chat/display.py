@@ -47,10 +47,10 @@ class Display:
         forget_notes(self._adapter, self._chat_id)
 
     def fold_notes_after_reply(self, session_key: str, reply: str) -> None:
-        adapter, chat_id, title = self._adapter, self._chat_id, self._wording.notes
+        adapter, chat_id, wording = self._adapter, self._chat_id, self._wording
 
         def fold() -> None:
-            coroutine = fold_notes(adapter, chat_id, reply, title)
+            coroutine = fold_notes(adapter, chat_id, reply, wording)
             asyncio.run_coroutine_threadsafe(coroutine, self._runner._gateway_loop)
 
         self._after_reply(session_key, fold)

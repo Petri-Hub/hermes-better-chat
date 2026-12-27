@@ -36,6 +36,7 @@ class Wording:
     some_failed: Phrase
     some_stopped: Phrase
     notes: Phrase
+    left_out: Phrase
 
 
 WORDINGS = {
@@ -57,6 +58,7 @@ WORDINGS = {
             "🤖 **{count} agents finished** · some were stopped",
         ),
         notes=Phrase("📝 1 note along the way", "📝 {count} notes along the way"),
+        left_out=Phrase("-# 1 earlier note left out", "-# {count} earlier notes left out"),
     ),
     "pt-BR": Wording(
         agent="Agente",
@@ -76,6 +78,9 @@ WORDINGS = {
             "🤖 **{count} agentes terminaram** · alguns foram parados",
         ),
         notes=Phrase("📝 1 anotação do caminho", "📝 {count} anotações do caminho"),
+        left_out=Phrase(
+            "-# 1 anotação anterior cortada", "-# {count} anotações anteriores cortadas"
+        ),
     ),
 }
 

@@ -10,6 +10,7 @@ from typing import Any
 
 from .display import Display
 from .inbox import PLATFORM, Inbox
+from .interim import restore_quote
 from .render import Wording
 from .sessions import Session, Sessions
 from .tracker import Conversation, Status, Subagent, ends_with_question
@@ -53,6 +54,7 @@ class BetterChat:
     def on_message_received(self, event: Any, gateway: Any, **_: Any) -> None:
         # Before the turn starts: Hermes decides then how to show its tool messages.
         if event.source.platform.value == PLATFORM:
+            restore_quote(event)
             self._prepare_adapter(gateway._delivery_adapter_for(event.source))
         with self._lock:
             self._inbox.receive(event, gateway)

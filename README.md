@@ -135,7 +135,7 @@ All three are off until you turn them on:
 
 - **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
 - **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
-- **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a single collapsed section below it, sent silently, which you can open to read them. A task that fails or that you stop keeps them as they are.
+- **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a collapsed section of it, between its text and the footer, which you can open to read them. When they don't fit, the oldest are left out. A task that fails or that you stop keeps them as they are.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 

@@ -1,4 +1,4 @@
-"""Moves what the agent says between tool calls into a collapsed section below its reply.
+"""Moves what the agent says between tool calls into a collapsed section of its reply.
 
 Hermes' plugin API never sees those messages, so this changes Hermes while the gateway runs, the
 same as `tool_progress`. If anything no longer looks as expected, the messages are left as sent.
@@ -8,16 +8,18 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 from collections import OrderedDict
 from contextvars import ContextVar
 from typing import Any, NamedTuple
 
-from .render import Phrase
+from .render import Wording
 
 logger = logging.getLogger(__name__)
 
 # Set on the adapters whose profile asked for folding, and holds their notes by conversation.
 NOTES = "_better_chat_notes"
+REPLIES = "_better_chat_replies"
 WRAPPED = "_better_chat_wrapped"
 MAX_CHATS = 256
 MAX_NOTES_PER_CHAT = 200
@@ -27,7 +29,13 @@ COMPONENTS_V2 = 1 << 15
 SILENT = 1 << 12
 COLLAPSIBLE = 24
 TEXT_DISPLAY = 10
+SEPARATOR = 14
 MAX_TEXT = 4000
+# Below this there is no room worth opening in the reply.
+MIN_NOTES = 200
+# One part of the line Hermes puts under a reply: how full the context is, or how long it took.
+FOOTER_VALUE = re.compile(r"\d+%|<1s|\d+s|\d+m\d\ds")
+FOOTER_SEPARATOR = " · "
 
 # The sends made while one note is being delivered.
 _sending: ContextVar[list[Note] | None] = ContextVar("better_chat_sending", default=None)
@@ -50,18 +58,23 @@ def prepare_notes(adapter: Any, consumer: type) -> None:
     @functools.wraps(send)
     async def recording_send(*args, **kwargs):
         result = await send(*args, **kwargs)
-        sending = _sending.get()
-        if sending is not None and result.success and result.message_id:
-            chat_id = kwargs.get("chat_id", args[0] if args else "")
-            channel_id = (kwargs.get("metadata") or {}).get("thread_id") or chat_id
-            text = kwargs.get("content", args[1] if len(args) > 1 else "")
+        if result.success and result.message_id:
+            chat_id = str(kwargs.get("chat_id", args[0] if args else ""))
+            metadata = kwargs.get("metadata") or {}
+            channel_id = str(metadata.get("thread_id") or chat_id)
             raw = getattr(result, "raw_response", None) or {}
-            ids = raw.get("message_ids") or [result.message_id]
-            sending.append(Note(str(channel_id), [str(i) for i in ids], text))
+            ids = [str(i) for i in raw.get("message_ids") or [result.message_id]]
+            sending = _sending.get()
+            if sending is not None:
+                text = kwargs.get("content", args[1] if len(args) > 1 else "")
+                sending.append(Note(channel_id, ids, text))
+            elif metadata.get("notify"):  # Hermes marks the send that carries the reply.
+                _remember_reply(getattr(adapter, REPLIES), chat_id, (channel_id, ids[-1]))
         return result
 
     adapter.send = recording_send
     setattr(adapter, NOTES, OrderedDict())
+    setattr(adapter, REPLIES, OrderedDict())
 
 
 def wrap_commentary(consumer: type) -> bool:
@@ -96,28 +109,72 @@ def forget_notes(adapter: Any, chat_id: str) -> None:
     chats = getattr(adapter, NOTES, None)
     if chats is not None:
         chats.pop(str(chat_id), None)
+        getattr(adapter, REPLIES).pop(str(chat_id), None)
 
 
-async def fold_notes(adapter: Any, chat_id: str, reply: str, title: Phrase) -> None:
-    """Post the notes as a collapsed section, silently, then delete them where they were."""
+async def fold_notes(adapter: Any, chat_id: str, reply: str, wording: Wording) -> None:
+    """Move the notes into a collapsed section of the reply, or post one under it."""
     chats = getattr(adapter, NOTES, None)
     if chats is None:
         return
+    sent_reply = getattr(adapter, REPLIES).pop(str(chat_id), None)
     # Hermes sometimes delivers the reply itself as a note. That one stays in the open.
     notes = [n for n in chats.pop(str(chat_id), []) if n.text.strip() != reply.strip()]
     if not notes:
         return
     channel_id = notes[0].channel_id
-    label = title.format(len(notes))
+    texts = [note.text.strip() for note in notes]
+    label = wording.notes.format(len(notes))
     try:
-        for page in _pages([note.text.strip() for note in notes]):
-            await _post(adapter, channel_id, _collapsible(label, page))
+        if not (sent_reply and await _join_reply(adapter, *sent_reply, label, texts, wording)):
+            for page in _pages(texts):
+                await _post(adapter, channel_id, _section_message(label, page))
     except Exception as error:
         logger.warning("better-chat: could not fold the notes, leaving them: %s", error)
         return
     for note in notes:
         for message_id in note.message_ids:
             await adapter.delete_message(channel_id, message_id)
+
+
+async def _join_reply(
+    adapter: Any,
+    channel_id: str,
+    message_id: str,
+    label: str,
+    texts: list[str],
+    wording: Wording,
+) -> bool:
+    """Put the section between the reply's text and its footer. False when it cannot be done."""
+    try:
+        channel = await adapter._resolve_channel(channel_id)
+        message = await channel.get_partial_message(int(message_id)).fetch()
+        # A rich message would need its files laid out again.
+        if not message.content or message.attachments:
+            return False
+        body, footer = _split_footer(message.content)
+        room = MAX_TEXT - len(body) - len(footer)
+        if room < MIN_NOTES:
+            return False
+        section = _collapsible(label, _newest(texts, room, wording))
+        components = [_text(body), _divider(), section, *([_text(footer)] if footer else [])]
+        await _edit(adapter, channel_id, message_id, _reply_message(components))
+    except Exception as error:
+        logger.warning("better-chat: could not put the notes in the reply: %s", error)
+        return False
+    return True
+
+
+def restore_quote(event: Any) -> None:
+    """Hermes quotes a message by its plain text, which a rich message does not have."""
+    reference = getattr(event.raw_message, "reference", None)
+    quoted = getattr(reference, "resolved", None)
+    if quoted is None or getattr(event, "reply_to_text", None) or getattr(quoted, "content", None):
+        return
+    parts = [getattr(c, "content", None) for c in getattr(quoted, "components", [])]
+    text = "\n\n".join(part for part in parts if isinstance(part, str))
+    if text:
+        event.reply_to_text = text
 
 
 async def _post(adapter: Any, channel_id: str, payload: dict) -> None:
@@ -128,13 +185,67 @@ async def _post(adapter: Any, channel_id: str, payload: dict) -> None:
     await adapter._client.http.request(route, json=payload)
 
 
+async def _edit(adapter: Any, channel_id: str, message_id: str, payload: dict) -> None:
+    from discord.http import Route
+
+    route = Route(
+        "PATCH",
+        "/channels/{channel_id}/messages/{message_id}",
+        channel_id=channel_id,
+        message_id=message_id,
+    )
+    await adapter._client.http.request(route, json=payload)
+
+
+def _text(content: str) -> dict:
+    return {"type": TEXT_DISPLAY, "content": content}
+
+
+def _divider() -> dict:
+    return {"type": SEPARATOR, "divider": True}
+
+
 def _collapsible(label: str, text: str) -> dict:
-    item = {"label": label, "components": [{"type": TEXT_DISPLAY, "content": text}]}
+    return {"type": COLLAPSIBLE, "items": [{"label": label, "components": [_text(text)]}]}
+
+
+def _section_message(label: str, text: str) -> dict:
     return {
         "flags": COMPONENTS_V2 | SILENT,
-        "components": [{"type": COLLAPSIBLE, "items": [item]}],
+        "components": [_collapsible(label, text)],
         "allowed_mentions": {"parse": []},
     }
+
+
+def _reply_message(components: list[dict]) -> dict:
+    # Discord refuses the change unless the plain text and link previews are emptied.
+    return {
+        "content": None,
+        "embeds": [],
+        "flags": COMPONENTS_V2,
+        "components": components,
+        "allowed_mentions": {"parse": []},
+    }
+
+
+def _split_footer(content: str) -> tuple[str, str]:
+    body, separator, last = content.rstrip().rpartition("\n")
+    parts = last.split(FOOTER_SEPARATOR)
+    if separator and body.strip() and any(FOOTER_VALUE.fullmatch(part) for part in parts):
+        return body.rstrip(), last
+    return content, ""
+
+
+def _newest(texts: list[str], room: int, wording: Wording) -> str:
+    """The latest notes that fit, saying how many earlier ones were left out."""
+    if len(whole := "\n\n".join(texts)) <= room:
+        return whole
+    for dropped in range(1, len(texts)):
+        kept = "\n\n".join([wording.left_out.format(dropped), *texts[dropped:]])
+        if len(kept) <= room:
+            return kept
+    header = f"{wording.left_out.format(len(texts) - 1)}\n\n…" if len(texts) > 1 else "…"
+    return header + texts[-1][-(room - len(header)) :]
 
 
 def _pages(texts: list[str]) -> list[str]:
@@ -148,6 +259,15 @@ def _pages(texts: list[str]) -> list[str]:
             else:
                 pages.append(part)
     return pages
+
+
+def _remember_reply(
+    replies: OrderedDict[str, tuple[str, str]], chat_id: str, reply: tuple[str, str]
+) -> None:
+    replies[chat_id] = reply
+    replies.move_to_end(chat_id)
+    while len(replies) > MAX_CHATS:
+        replies.popitem(last=False)
 
 
 def _remember(chats: OrderedDict[str, list[Note]], chat_id: str, sent: list[Note]) -> None:

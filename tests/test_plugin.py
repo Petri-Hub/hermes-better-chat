@@ -58,7 +58,7 @@ class FakeAdapter:
         message.reactions.remove(emoji)
         return True
 
-    async def send(self, chat_id, content):
+    async def send(self, chat_id, content, metadata=None):
         message_id = str(len(self.messages) + 1)
         self.messages[message_id] = content
         return SimpleNamespace(success=True, message_id=message_id, error=None)
@@ -674,3 +674,96 @@ def test_nothing_is_deleted_when_discord_refuses_the_section(folding, monkeypatc
     finish(folding)
 
     assert folding.deleted == []
+
+
+class Reply:
+    """The reply as Discord holds it, for the plugin to read and rewrite."""
+
+    def __init__(self, chat, content, attachments=()):
+        self.edits = []
+        message = SimpleNamespace(content=content, attachments=list(attachments))
+
+        async def fetch():
+            return message
+
+        async def resolve(channel_id):
+            return SimpleNamespace(get_partial_message=lambda id: SimpleNamespace(fetch=fetch))
+
+        chat.adapter._resolve_channel = resolve
+        send = chat.adapter.send
+        asyncio.run(send("thread-1", content, metadata={"notify": True}))
+
+
+@pytest.fixture
+def joining(folding, monkeypatch):
+    edits = []
+
+    async def edit(adapter, channel_id, message_id, payload):
+        edits.append(payload["components"])
+
+    monkeypatch.setattr(interim_module, "_edit", edit)
+    folding.edits = edits
+    return folding
+
+
+def shown(components):
+    """The text of each block of a rewritten reply, in order."""
+    return [_block(c) for c in components]
+
+
+def _block(component):
+    if component["type"] == interim_module.SEPARATOR:
+        return "---"
+    if component["type"] == interim_module.COLLAPSIBLE:
+        return component["items"][0]["components"][0]["content"]
+    return component["content"]
+
+
+def test_notes_go_between_the_reply_and_its_footer(joining):
+    joining.says()
+    joining.narrates("Vou olhar.")
+    Reply(joining, "Pronto.\n\nmuse-ember-1.1 · 72% · 4m57s")
+
+    finish(joining)
+
+    [components] = joining.edits
+    assert shown(components) == ["Pronto.", "---", "Vou olhar.", "muse-ember-1.1 · 72% · 4m57s"]
+    assert joining.sections == [] and joining.deleted == ["1"]
+
+
+def test_old_notes_are_left_out_when_the_reply_is_long(joining):
+    joining.says()
+    joining.narrates("a" * 900, "b" * 900, "c" * 900)
+    Reply(joining, "x" * 2000)
+
+    finish(joining)
+
+    body, _, notes = shown(joining.edits[0])
+    assert notes.startswith("-# 1 anotação anterior cortada")
+    assert "a" not in notes.split("\n\n", 1)[1] and notes.endswith("c" * 900)
+    assert len(body) + len(notes) <= 4000
+
+
+def test_a_reply_with_a_file_gets_its_section_underneath(joining):
+    joining.says()
+    joining.narrates("Vou olhar.")
+    Reply(joining, "Pronto.", attachments=["render.png"])
+
+    finish(joining)
+
+    assert joining.edits == [] and len(joining.sections) == 1
+
+
+def test_quoting_a_rich_message_keeps_its_text(chat):
+    quoted = SimpleNamespace(content="", components=[SimpleNamespace(content="Pronto.")])
+    message = SimpleNamespace(reference=SimpleNamespace(resolved=quoted))
+    event = SimpleNamespace(
+        source=SimpleNamespace(platform=SimpleNamespace(value="discord")),
+        raw_message=message,
+        reply_to_text=None,
+        message_id=None,
+    )
+
+    chat.fire("pre_gateway_dispatch", event=event, gateway=chat.runner)
+
+    assert event.reply_to_text == "Pronto."
