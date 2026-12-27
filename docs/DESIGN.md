@@ -1,6 +1,6 @@
 # Design
 
-For how the files fit together, see the [architecture diagram](../README.md#architecture).
+For how the files fit together, see the [diagram in the README](../README.md#how-it-works).
 
 ## Rules
 

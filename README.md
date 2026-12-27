@@ -13,30 +13,27 @@
 
 <br>
 
+## About
+
+> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord look and feel better. Hermes marks a message ✅ when the agent's turn ends, even if subagents have only just started, so this shows what is really going on, in a way anyone in the channel can read.
+
+## How it works
+
+<p align="center">
+  <img src="assets/how-it-works.svg" alt="A Discord message reaches Hermes, which fires hooks. plugin.py uses inbox.py and sessions.py to find the chat and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates the reaction and list on Discord." />
+</p>
+
+Hermes reports what happens through hooks. The plugin keeps track of each conversation, then makes Discord match it: one reaction on your message, and a live list when the agent splits the work between subagents.
+
+## Features
+
 <p align="center">
   <img src="assets/working.png" width="100%" alt="On the left, a Discord message with an hourglass reaction and the thread the agent opened. On the right, inside the thread, the agent's reply and a list of three subagents: one done, two still working." />
 </p>
 
-## About
+### Thread status
 
-> **TL;DR:** A plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that improves how chatting with your agent looks and feels on Discord, for any Hermes agent.
-
-| Feature | What you see |
-|---|---|
-| **Thread status** | One reaction that tells whether the agent is working, done, stuck, paused or waiting for you |
-| **Subagent view** | A small live list under the reply, ticking off each subagent as it finishes |
-
-More improvements to the chat can land here over time.
-
-## Why it exists
-
-From the chat, it is hard to tell what an agent is up to. Hermes marks a message ✅ when the agent's turn ends, and a turn that hands work to subagents ends right away, so "done" can show up before the work has started. After that there may be minutes of silence.
-
-This plugin is for anyone in the channel, including people who don't program, to be able to glance at it and know where things stand.
-
-## How it works
-
-The reaction sits on the message that opened the thread, because that is the one the channel shows. Anyone scanning the channel sees the state of every thread at a glance. There is only ever one reaction. Outside a thread it goes on the last message you sent.
+The reaction sits on the message that opened the thread, because that is the one the channel shows, so a glance down the channel tells the state of every thread. Outside a thread it goes on the last message you sent.
 
 | Reaction | Meaning |
 |:---:|---|
@@ -46,6 +43,8 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏸️ | You stopped it with `/stop` while it was working on its reply |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
+### Subagent view
+
 When the agent delegates, the rest goes like this:
 
 1. The agent replies as usual.
@@ -54,7 +53,7 @@ When the agent delegates, the rest goes like this:
 4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
 5. The agent writes up the result, and only then does your message get its ✅.
 
-## What it looks like
+### What it looks like
 
 **All done.** The header gives the total time and the lines stay above the answer.
 
@@ -78,28 +77,22 @@ Each image shows the channel on the left and the thread the agent opened on the 
 
 ## Philosophy
 
-**Written for the person who asked.**<br>
+**Written for the person who asked.**  
 No tool names, file paths, prompts or token counts. If someone who has never programmed wouldn't say it, it doesn't show up.
 
-**Done means done.**<br>
+**Done means done.**  
 A check mark that appears before the work is finished is worse than no check mark, because people stop trusting it.
 
-**Quiet.**<br>
+**Quiet.**  
 One reaction and at most one extra message per delegation, in small grey text. Progress is an edit, and edits don't ping anyone.
 
-## Architecture
+## What's inside
 
-Hooks come in, the state is updated, and Discord is made to match it.
-
-<p align="center">
-  <img src="docs/architecture.png" width="100%" alt="Hermes sends hooks to plugin.py, which uses inbox.py and sessions.py to find the conversation and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates Discord." />
-</p>
-
-```text
-.
-├── plugin.yaml          # manifest Hermes reads
-├── __init__.py          # entrypoint Hermes loads
-├── src/better_chat/
+```sh
+├── .github/workflows    # lint and tests on every pull request
+├── assets               # the diagram, as an editable Excalidraw file and its SVG, and the screenshots
+├── docs/DESIGN.md       # decisions, and what was verified against Hermes
+├── src/better_chat
 │   ├── __init__.py      # reads the settings and registers the hooks
 │   ├── plugin.py        # turns Hermes hooks into events
 │   ├── inbox.py         # matches a Discord message to its session
@@ -107,16 +100,48 @@ Hooks come in, the state is updated, and Discord is made to match it.
 │   ├── tracker.py       # what is happening, and which reaction that means
 │   ├── render.py        # the subagent list as Discord markdown
 │   └── display.py       # makes Discord match: reactions, posting, editing
-├── tests/               # hooks in, reactions and messages out
-├── docs/                # design notes and the diagram above
-└── assets/              # the screenshots in this README
+├── tests                # hooks in, reactions and messages out
+├── __init__.py          # the entrypoint Hermes loads
+└── plugin.yaml          # the manifest Hermes reads
 ```
 
-The diagram can be edited by opening [docs/architecture.excalidraw](docs/architecture.excalidraw) in [Excalidraw](https://excalidraw.com). Decisions and what was checked against Hermes are in [docs/DESIGN.md](docs/DESIGN.md).
+## Technologies
 
-## Installation
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Technology | Used for |
+|:---:|---|---|
+| <img src="https://cdn.simpleicons.org/python" width="20" height="20" alt="" /> | Python | The plugin itself, with no runtime dependencies |
+| <img src="https://cdn.simpleicons.org/discord" width="20" height="20" alt="" /> | Discord | Where the reactions and the list show up |
+| <img src="https://cdn.simpleicons.org/uv" width="20" height="20" alt="" /> | uv | Environment and dev dependencies |
+| <img src="https://cdn.simpleicons.org/ruff" width="20" height="20" alt="" /> | Ruff | Linting and formatting |
+| <img src="https://cdn.simpleicons.org/pytest" width="20" height="20" alt="" /> | pytest | Tests |
+| <img src="https://cdn.simpleicons.org/githubactions" width="20" height="20" alt="" /> | GitHub Actions | Running all of the above on every pull request |
 
-You need Hermes Agent v0.23.1 with Discord already working.
+## Roadmap
+
+What's already in place:
+
+- ✅ One status reaction on the user's message
+- ✅ Live subagent list under the reply, kept after everything finishes
+- ✅ A header, a tree and numbered agents, so the list reads as agents at work
+- ✅ English and Brazilian Portuguese
+- ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
+- ✅ ⏸️ when you stop the agent
+- ✅ A limit on how much is kept in memory
+
+Still open:
+
+- ⬜ A separate look for subagents that were stopped, which today read as "didn't work"
+- ⬜ Clean up a ⏳ left behind by a gateway restart
+- ⬜ ⏸️ when you stop while only subagents are running
+
+## Getting started
+
+### Prerequisites
+
+- [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) v0.23.1, with Discord already working
+- To work on the plugin: Python 3.11 or newer and [uv](https://docs.astral.sh/uv/)
+
+### Setup
 
 1. Install and enable the plugin:
 
@@ -154,7 +179,7 @@ hermes plugins disable better-chat
 
 Your `settings` stay in `config.yaml` for when you enable it again. To get Hermes' own 👀 and ✅ back, set `discord.reactions: true`.
 
-## Notes
+### Things to know
 
 - **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
 - **It uses a few Hermes internals**, mainly the Discord adapter's reaction methods, because the plugin API can add a reaction but not remove one. After upgrading Hermes, send the agent a message and check that the ⏳ still turns into a ✅.
@@ -165,63 +190,18 @@ Your `settings` stay in `config.yaml` for when you enable it again. To get Herme
 - **It doesn't replace tool progress.** If you also want Hermes' own "running terminal…" messages gone, set `display.platforms.discord.tool_progress: off`.
 - **Profiles are independent.** On a gateway that serves several profiles, only the ones that enable the plugin get reactions and lists.
 
-## Technologies
+## Commands
 
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Technology | Used for |
-|:---:|---|---|
-| <img src="https://cdn.simpleicons.org/python" width="20" height="20" alt="" /> | Python | The plugin itself, with no runtime dependencies |
-| <img src="https://cdn.simpleicons.org/discord" width="20" height="20" alt="" /> | Discord | Where the reactions and the list show up |
-| <img src="https://cdn.simpleicons.org/uv" width="20" height="20" alt="" /> | uv | Environment and dev dependencies |
-| <img src="https://cdn.simpleicons.org/ruff" width="20" height="20" alt="" /> | Ruff | Linting and formatting |
-| <img src="https://cdn.simpleicons.org/pytest" width="20" height="20" alt="" /> | pytest | Tests |
-| <img src="https://cdn.simpleicons.org/githubactions" width="20" height="20" alt="" /> | GitHub Actions | Running all of the above on every pull request |
-
-## Development
-
-### Requirements
-
-- Python 3.11 or newer
-- [uv](https://docs.astral.sh/uv/)
-
-### Checking
-
-```bash
-uv sync --locked              # install the dev dependencies
-uv run ruff check .           # lint
-uv run ruff format --check .  # formatting
-uv run pytest                 # tests
-```
-
-The tests don't need Hermes or Discord. They fire the hooks Hermes would and assert on what a fake Discord adapter received.
-
-## Roadmap
-
-### Done
-
-- ✅ One status reaction on the user's message
-- ✅ Live subagent list under the reply, kept after everything finishes
-- ✅ A header, a tree and numbered agents, so the list reads as agents at work
-- ✅ English and Brazilian Portuguese
-- ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
-- ✅ ⏸️ when you stop the agent
-- ✅ A limit on how much is kept in memory
-
-### Open
-
-- ⬜ A separate look for subagents that were stopped, which today read as "didn't work"
-- ⬜ Clean up a ⏳ left behind by a gateway restart
-- ⬜ ⏸️ when you stop while only subagents are running
-
-## Related projects
-
-- [pepper](https://github.com/Petri-Hub/pepper): how one set of Hermes agents is configured, including this plugin
-
-## License
-
-This repository is licensed under the [MIT License](LICENSE).
+| Command | Description |
+|---|---|
+| `uv sync --locked` | Install the dev dependencies |
+| `uv run ruff check .` | Lint |
+| `uv run ruff format --check .` | Check formatting |
+| `uv run pytest` | Run the tests, which need neither Hermes nor Discord |
 
 ## References
 
 - [Hermes Agent](https://hermes-agent.nousresearch.com/docs/): the agent framework
 - [Hermes plugins](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins): how plugins are installed and loaded
 - [Discord markdown](https://support.discord.com/hc/en-us/articles/210298617): including `-#`, the small grey text the list is written in
+- [pepper](https://github.com/Petri-Hub/pepper): how one set of Hermes agents is configured, including this plugin
