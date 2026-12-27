@@ -12,7 +12,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from .interim import fold_notes, forget_notes
+from .interim import Extras, fold, forget_notes
 from .render import Wording, render_batch
 from .tracker import Batch, Conversation, Reaction
 
@@ -46,14 +46,14 @@ class Display:
     def keep_notes(self) -> None:
         forget_notes(self._adapter, self._chat_id)
 
-    def fold_notes_after_reply(self, session_key: str, reply: str) -> None:
+    def fold_after_reply(self, session_key: str, reply: str, extras: Extras) -> None:
         adapter, chat_id, wording = self._adapter, self._chat_id, self._wording
 
-        def fold() -> None:
-            coroutine = fold_notes(adapter, chat_id, reply, wording)
+        def add_sections() -> None:
+            coroutine = fold(adapter, chat_id, reply, wording, extras)
             asyncio.run_coroutine_threadsafe(coroutine, self._runner._gateway_loop)
 
-        self._after_reply(session_key, fold)
+        self._after_reply(session_key, add_sections)
 
     def reveal_lists_after_reply(self, session_key: str) -> None:
         """Post new lists once Hermes has sent the reply, so they appear under it."""

@@ -87,7 +87,7 @@ def wrap_progress_methods(mixin: type) -> bool:
     return True
 
 
-def prepare_adapter(adapter: Any, quoted: bool, folded: bool = False) -> None:
+def prepare_adapter(adapter: Any, quoted: bool, sections: bool = False) -> None:
     """Apply the changes a profile asked for to its Discord adapter."""
     try:
         from gateway.platforms.base import BasePlatformAdapter
@@ -98,7 +98,7 @@ def prepare_adapter(adapter: Any, quoted: bool, folded: bool = False) -> None:
 
             if wrap_progress_methods(GatewayTurnProgressMixin):
                 setattr(adapter, QUOTE_FLAG, True)
-        if folded:
+        if sections:
             from gateway.stream_consumer import GatewayStreamConsumer
 
             prepare_notes(adapter, GatewayStreamConsumer)

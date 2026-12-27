@@ -607,6 +607,7 @@ def folding(chat, monkeypatch):
     monkeypatch.setattr(interim_module, "_post", post)
     chat.adapter.delete_message = delete_message
     interim_module.prepare_notes(chat.adapter, consumer)
+    chat.plugin._fold_notes = True
     chat.narrates = lambda *texts: [
         asyncio.run(consumer(chat.adapter)._send_commentary(text)) for text in texts
     ]
@@ -653,13 +654,16 @@ def test_a_note_that_is_the_reply_stays_in_the_open(folding):
     assert folding.sections == [] and folding.deleted == []
 
 
-def test_long_notes_use_more_than_one_section(folding):
+def test_long_notes_keep_the_latest_ones(folding):
     folding.says()
     folding.narrates("a" * 3000, "b" * 3000, "c")
 
     finish(folding)
 
-    assert len(folding.sections) == 2
+    [item] = folding.sections
+    content = item["components"][0]["content"]
+    assert content.startswith("-# [1 comentário anterior]") and content.endswith("- c")
+    assert len(content) <= 4000
     assert folding.deleted == ["1", "2", "3"]
 
 
@@ -739,7 +743,7 @@ def test_old_notes_are_left_out_when_the_reply_is_long(joining):
     finish(joining)
 
     body, _, notes = shown(joining.edits[0])
-    assert notes.startswith("-# 1 comentário anterior cortado")
+    assert notes.startswith("-# [1 comentário anterior]")
     assert "a" not in notes.split("\n", 1)[1] and notes.endswith("c" * 900)
     assert len(body) + len(notes) <= 4000
 
@@ -776,3 +780,75 @@ def test_a_comment_with_several_lines_stays_in_one_bullet(folding):
     finish(folding)
 
     assert folding.sections[0]["components"][0]["content"] == "- Vou olhar:\n  os testes"
+
+
+def works(chat, tools=("terminal",), thought="Preciso olhar os testes."):
+    """The hooks a turn fires while it calls the model and its tools."""
+    chat.fire(
+        "post_api_request",
+        session_id=PARENT,
+        api_duration=30.0,
+        model="muse-ember-1.1",
+        context_length=200_000,
+        usage={"prompt_tokens": 144_000, "cache_read_tokens": 72_000, "output_tokens": 900},
+        assistant_message=SimpleNamespace(reasoning=thought),
+    )
+    for tool in tools:
+        chat.fire("post_tool_call", tool_name=tool, session_id=PARENT, duration_ms=2000)
+
+
+def items(components):
+    return next(c for c in components if c["type"] == interim_module.COLLAPSIBLE)["items"]
+
+
+def text_of(item):
+    return item["components"][0]["content"]
+
+
+@pytest.fixture
+def detailed(joining):
+    joining.plugin._show_thinking = joining.plugin._show_stats = True
+    return joining
+
+
+def test_a_reply_carries_comments_reasoning_and_statistics(detailed):
+    detailed.says()
+    detailed.narrates("Vou olhar.")
+    works(detailed, tools=("terminal", "terminal", "read_file"))
+    Reply(detailed, "Pronto.")
+    detailed.now = 100.0
+
+    finish(detailed)
+
+    comments, thinking, stats = items(detailed.edits[0])
+    assert text_of(comments) == "- Vou olhar."
+    assert text_of(thinking) == "- Preciso olhar os testes."
+    assert stats["description"] == "1m40s · ferramentas: 3 · erros: 0"
+    for line in ("Total: **1m40s**", "▰▰▰▱▱▱▱▱▱▱ 30% 30s", "72% (144k / 200k)", "cache: 50%"):
+        assert line in text_of(stats)
+    assert "- `terminal`: 2× · 4s" in text_of(stats)
+
+
+def test_reasoning_gets_a_fifth_of_the_room_when_both_are_long(detailed):
+    detailed.says()
+    detailed.narrates(*["c" * 400] * 20)
+    for _ in range(20):
+        works(detailed, thought="r" * 400)
+    Reply(detailed, "Pronto.")
+
+    finish(detailed)
+
+    comments, thinking, stats = map(text_of, items(detailed.edits[0]))
+    assert comments.startswith("-# [") and "comentários anteriores]" in comments
+    assert thinking.startswith("-# [") and "passos de raciocínio anteriores]" in thinking
+    assert len(comments) > 3 * len(thinking)
+    assert len("Pronto." + comments + thinking + stats) <= 4000
+
+
+def test_a_reply_that_used_no_tools_stays_plain(detailed):
+    detailed.says()
+    Reply(detailed, "Oi!")
+
+    finish(detailed)
+
+    assert detailed.edits == [] and detailed.sections == []

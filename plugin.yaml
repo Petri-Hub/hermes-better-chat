@@ -26,6 +26,14 @@ config_schema:
     type: bool
     default: false
     description: Fold what the agent says between tool calls into a collapsed section.
+  show_thinking:
+    type: bool
+    default: false
+    description: Add the model's latest reasoning to the reply, in a collapsed section.
+  show_turn_stats:
+    type: bool
+    default: false
+    description: Add time, tokens and tool use of the turn to the reply, in a collapsed section.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission
@@ -34,6 +42,8 @@ provides_hooks:
   - on_session_end
   - pre_tool_call
   - post_tool_call
+  - post_api_request
+  - api_request_error
   - subagent_start
   - subagent_stop
   - agent_loop_stopped

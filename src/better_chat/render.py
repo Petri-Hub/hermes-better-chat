@@ -27,6 +27,30 @@ class Phrase:
 
 
 @dataclass(frozen=True)
+class StatsWording:
+    title: str
+    summary: str
+    time: str
+    total: str
+    model_time: str
+    tool_time: str
+    slowest_call: str
+    context: str
+    tokens: str
+    input: str
+    cached: str
+    output: str
+    reasoning: str
+    tools: str
+    others: str
+    slowest_tool: str
+    model: str
+    calls: str
+    api_errors: str
+    decimal: str
+
+
+@dataclass(frozen=True)
 class Wording:
     agent: str
     failed: str
@@ -37,6 +61,9 @@ class Wording:
     some_stopped: Phrase
     notes: Phrase
     left_out: Phrase
+    thoughts: Phrase
+    thoughts_left_out: Phrase
+    stats: StatsWording
 
 
 WORDINGS = {
@@ -58,7 +85,33 @@ WORDINGS = {
             "🤖 **{count} agents finished** · some were stopped",
         ),
         notes=Phrase("💬 1 comment while working", "💬 {count} comments while working"),
-        left_out=Phrase("-# 1 earlier comment left out", "-# {count} earlier comments left out"),
+        left_out=Phrase("-# [1 earlier comment]", "-# [{count} earlier comments]"),
+        thoughts=Phrase("🧠 1 reasoning step", "🧠 {count} reasoning steps"),
+        thoughts_left_out=Phrase(
+            "-# [1 earlier reasoning step]", "-# [{count} earlier reasoning steps]"
+        ),
+        stats=StatsWording(
+            title="📊 Statistics",
+            summary="{time} · tools: {tools} · errors: {errors}",
+            time="**⏱️ Time**",
+            total="Total",
+            model_time="Model",
+            tool_time="Tools",
+            slowest_call="Slowest model call",
+            context="**📏 Context**",
+            tokens="**🪙 Tokens**",
+            input="Input",
+            cached="From cache",
+            output="Output",
+            reasoning="Reasoning",
+            tools="**🔧 Tools** ({count}, errors: {errors})",
+            others="+{count} other tools",
+            slowest_tool="Slowest",
+            model="**🤖 Model**",
+            calls="Calls",
+            api_errors="Failed calls",
+            decimal=".",
+        ),
     ),
     "pt-BR": Wording(
         agent="Agente",
@@ -80,8 +133,32 @@ WORDINGS = {
         notes=Phrase(
             "💬 1 comentário durante o trabalho", "💬 {count} comentários durante o trabalho"
         ),
-        left_out=Phrase(
-            "-# 1 comentário anterior cortado", "-# {count} comentários anteriores cortados"
+        left_out=Phrase("-# [1 comentário anterior]", "-# [{count} comentários anteriores]"),
+        thoughts=Phrase("🧠 1 passo de raciocínio", "🧠 {count} passos de raciocínio"),
+        thoughts_left_out=Phrase(
+            "-# [1 passo de raciocínio anterior]", "-# [{count} passos de raciocínio anteriores]"
+        ),
+        stats=StatsWording(
+            title="📊 Estatísticas",
+            summary="{time} · ferramentas: {tools} · erros: {errors}",
+            time="**⏱️ Tempo**",
+            total="Total",
+            model_time="Modelo",
+            tool_time="Ferramentas",
+            slowest_call="Chamada mais lenta do modelo",
+            context="**📏 Contexto**",
+            tokens="**🪙 Tokens**",
+            input="Entrada",
+            cached="Vindo do cache",
+            output="Saída",
+            reasoning="Raciocínio",
+            tools="**🔧 Ferramentas** ({count}, erros: {errors})",
+            others="+{count} outras ferramentas",
+            slowest_tool="Mais lenta",
+            model="**🤖 Modelo**",
+            calls="Chamadas",
+            api_errors="Chamadas com erro",
+            decimal=",",
         ),
     ),
 }
