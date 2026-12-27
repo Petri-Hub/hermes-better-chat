@@ -32,7 +32,7 @@ Out: other platforms, percentages, cancelling a subagent.
 | The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running. Also an interrupted `on_session_end`, or a `subagent_stop` with `child_status` `interrupted` |
 | Quote the tool messages | Wraps `_send_progress_text`, `_edit_progress_message` and `_progress_edit_state` of `GatewayTurnProgressMixin`, only for adapters flagged by a profile that set `quote_tool_progress` |
 | Remove the tool messages after the reply | Hermes' `display.cleanup_progress`, after adding `delete_message` to the Discord adapter class when it has none |
-| Fold the notes between tool calls | Wraps `GatewayStreamConsumer._send_commentary` and the flagged adapter's `send` to learn the message ids. After the reply, edits it into a rich message with the notes in a Discord collapsible, then deletes the originals. When that isn't possible, posts the collapsible silently under it |
+| Fold the notes between tool calls | Wraps `GatewayStreamConsumer._send_commentary` and the flagged adapter's `send` to learn the message ids. Wraps the adapter's `send` to send the reply as a rich message with the notes in a Discord collapsible, so it is never edited, then deletes the originals. When that isn't possible, sends the reply as Hermes would and posts the collapsible silently under it |
 | Reasoning and statistics of a turn | `post_api_request` (duration, reasoning), `api_request_error` and `post_tool_call`, counted for the agent's own session |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |

@@ -58,7 +58,7 @@ class FakeAdapter:
         message.reactions.remove(emoji)
         return True
 
-    async def send(self, chat_id, content, metadata=None):
+    async def send(self, chat_id, content, reply_to=None, metadata=None):
         message_id = str(len(self.messages) + 1)
         self.messages[message_id] = content
         return SimpleNamespace(success=True, message_id=message_id, error=None)
@@ -615,9 +615,11 @@ def folding(chat, monkeypatch):
     return chat
 
 
-def finish(chat, reply="Pronto.", **ending):
+def finish(chat, reply="Pronto.", send=None, **ending):
     chat.replies(reply)
     chat.turn_ends(**ending)
+    if send:
+        asyncio.run(chat.adapter.send("thread-1", send, metadata={"notify": True}))
     chat.reply_is_delivered()
 
 
@@ -680,33 +682,30 @@ def test_nothing_is_deleted_when_discord_refuses_the_section(folding, monkeypatc
     assert folding.deleted == []
 
 
-class Reply:
-    """The reply as Discord holds it, for the plugin to read and rewrite."""
-
-    def __init__(self, chat, content, attachments=()):
-        self.edits = []
-        message = SimpleNamespace(content=content, attachments=list(attachments))
-
-        async def fetch():
-            return message
-
-        async def resolve(channel_id):
-            return SimpleNamespace(get_partial_message=lambda id: SimpleNamespace(fetch=fetch))
-
-        chat.adapter._resolve_channel = resolve
-        send = chat.adapter.send
-        asyncio.run(send("thread-1", content, metadata={"notify": True}))
-
-
 @pytest.fixture
 def joining(folding, monkeypatch):
-    edits = []
+    """A chat whose replies can carry the sections, and the rich replies Discord received."""
+    replies = []
 
-    async def edit(adapter, channel_id, message_id, payload):
-        edits.append(payload["components"])
+    async def post(adapter, channel_id, payload):
+        if len(payload["components"]) == 1:
+            folding.sections.append(payload["components"][0]["items"][0])
+        else:
+            replies.append(payload["components"])
+        return {"id": "900"}
 
-    monkeypatch.setattr(interim_module, "_edit", edit)
-    folding.edits = edits
+    async def record(*args):
+        pass
+
+    monkeypatch.setattr(interim_module, "_post", post)
+    monkeypatch.setattr(interim_module, "_record", record)
+    monkeypatch.setattr(interim_module, "_sent", lambda ids: SimpleNamespace(success=True))
+    adapter = folding.adapter
+    adapter.MAX_MESSAGE_LENGTH, adapter._client, adapter._reply_to_mode = 2000, None, "first"
+    adapter.format_message = lambda text: text
+    adapter.truncate_message = lambda text, length: [text]
+    adapter._cap_split_chunks = lambda chunks: chunks
+    folding.edits = replies
     return folding
 
 
@@ -726,21 +725,25 @@ def _block(component):
 def test_notes_go_between_the_reply_and_its_footer(joining):
     joining.says()
     joining.narrates("Vou olhar.")
-    Reply(joining, "Pronto.\n\nmuse-ember-1.1 · 72% · 4m57s")
 
-    finish(joining)
+    finish(joining, send="Pronto.\n\nmuse-ember-1.1 · 72% · 4m57s")
 
     [components] = joining.edits
-    assert shown(components) == ["Pronto.", "---", "- Vou olhar.", "> muse-ember-1.1 · 72% · 4m57s"]
+    assert shown(components) == [
+        "Pronto.",
+        "---",
+        "- Vou olhar.",
+        "---",
+        "-# 🤖 Muse Ember 1.1 ・ 🧠 72% ・ ⏱️ 4m57s",
+    ]
     assert joining.sections == [] and joining.deleted == ["1"]
 
 
 def test_old_notes_are_left_out_when_the_reply_is_long(joining):
     joining.says()
     joining.narrates("a" * 900, "b" * 900, "c" * 900)
-    Reply(joining, "x" * 2000)
 
-    finish(joining)
+    finish(joining, send="x" * 2000)
 
     body, _, notes = shown(joining.edits[0])
     assert notes.startswith("-# [1 comentário anterior]")
@@ -748,14 +751,28 @@ def test_old_notes_are_left_out_when_the_reply_is_long(joining):
     assert len(body) + len(notes) <= 4000
 
 
-def test_a_reply_with_a_file_gets_its_section_underneath(joining):
+def test_a_reply_that_leaves_no_room_gets_its_section_underneath(joining):
     joining.says()
     joining.narrates("Vou olhar.")
-    Reply(joining, "Pronto.", attachments=["render.png"])
 
-    finish(joining)
+    finish(joining, send="x" * 3900)
 
     assert joining.edits == [] and len(joining.sections) == 1
+    assert joining.adapter.messages["2"] == "x" * 3900
+
+
+def test_a_reply_discord_refuses_is_sent_plain(joining, monkeypatch):
+    async def refuse(*args):
+        raise RuntimeError("400")
+
+    monkeypatch.setattr(interim_module, "_post", refuse)
+    joining.says()
+    joining.narrates("Vou olhar.")
+
+    finish(joining, send="Pronto.")
+
+    assert joining.adapter.messages["2"] == "Pronto."
+    assert joining.deleted == []
 
 
 def test_quoting_a_rich_message_keeps_its_text(chat):
@@ -815,10 +832,9 @@ def test_a_reply_carries_comments_reasoning_and_statistics(detailed):
     detailed.says()
     detailed.narrates("Vou olhar.")
     works(detailed, tools=("terminal", "terminal", "read_file"))
-    Reply(detailed, "Pronto.")
     detailed.now = 100.0
 
-    finish(detailed)
+    finish(detailed, send="Pronto.")
 
     comments, thinking, stats = items(detailed.edits[0])
     assert text_of(comments) == "- Vou olhar."
@@ -841,9 +857,8 @@ def test_statistics_list_what_failed_and_what_changed(detailed):
         ("patch", {"args": {"patch": "*** Update File: c.py\n@@\n-old\n+new"}}),
     ):
         detailed.fire("post_tool_call", tool_name=tool, session_id=PARENT, **more)
-    Reply(detailed, "Pronto.")
 
-    finish(detailed)
+    finish(detailed, send="Pronto.")
 
     body = text_of(items(detailed.edits[0])[-1])
     assert "```\nterminal: command not found: rokit\n```" in body
@@ -855,9 +870,8 @@ def test_reasoning_gets_a_fifth_of_the_room_when_both_are_long(detailed):
     detailed.narrates(*["c" * 400] * 20)
     for _ in range(20):
         works(detailed, thought="r" * 400)
-    Reply(detailed, "Pronto.")
 
-    finish(detailed)
+    finish(detailed, send="Pronto.")
 
     comments, thinking, stats = map(text_of, items(detailed.edits[0]))
     assert comments.startswith("-# [") and "comentários anteriores]" in comments
@@ -868,8 +882,7 @@ def test_reasoning_gets_a_fifth_of_the_room_when_both_are_long(detailed):
 
 def test_a_reply_that_used_no_tools_stays_plain(detailed):
     detailed.says()
-    Reply(detailed, "Oi!")
 
-    finish(detailed)
+    finish(detailed, send="Oi!")
 
     assert detailed.edits == [] and detailed.sections == []

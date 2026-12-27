@@ -124,7 +124,7 @@ class BetterChat:
         session_key = self._current_session_key()
         # A turn that failed or was stopped keeps its notes, to show how far it got.
         if completed and not interrupted and session.reply:
-            session.display.fold_after_reply(session_key, session.reply, self._extras(session))
+            session.display.fold_into_reply(session_key, session.reply, self._extras(session))
         session.display.reveal_lists_after_reply(session_key)
         session.display.refresh()
 
