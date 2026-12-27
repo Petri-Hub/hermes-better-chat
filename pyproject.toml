@@ -1,7 +1,7 @@
 [project]
 name = "hermes-better-chat"
 version = "0.1.0"
-description = "Better chats with your Hermes agent on Discord, where anyone can see at a glance what it's doing."
+description = "UI and UX improvements for chatting with your Hermes agent on Discord, like thread status and a live subagent view."
 authors = [{ name = "Petri-Hub" }]
 license = "MIT"
 license-files = ["LICENSE"]

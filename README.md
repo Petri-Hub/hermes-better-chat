@@ -2,7 +2,7 @@
 
 <br>
 
-<h3 align="center">See what your Hermes agent is doing, without leaving Discord.<br>One reaction on your message, and a live list of its subagents.</h3>
+<h3 align="center">A better chat with your Hermes agent on Discord.<br>Small UI and UX improvements that show what is going on.</h3>
 
 <p align="center">
   <a href="https://github.com/Petri-Hub/hermes-better-chat/actions/workflows/ci.yml"><img src="https://github.com/Petri-Hub/hermes-better-chat/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -19,13 +19,20 @@
 
 ## About
 
-> **TL;DR:** A plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/). It puts ⏳ on your message while the agent works and ✅ when it's really done. When the agent splits the job between subagents, it posts them under the reply in small text and ticks each one off as it finishes.
+> **TL;DR:** A plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that improves how chatting with your agent looks and feels on Discord, for any Hermes agent.
+
+| Feature | What you see |
+|---|---|
+| **Thread status** | One reaction that tells whether the agent is working, done, stuck, paused or waiting for you |
+| **Subagent view** | A small live list under the reply, ticking off each subagent as it finishes |
+
+More improvements to the chat can land here over time.
 
 ## Why it exists
 
-I build a Roblox game with [Lemon](https://github.com/Petri-Hub/pepper), a Hermes agent that lives in a Discord server with people who don't program. Lemon splits big requests between subagents, and from the outside that looked like this: a reply saying he'd started, a ✅ on the message, and then ten minutes of nothing.
+From the chat, it is hard to tell what an agent is up to. Hermes marks a message ✅ when the agent's turn ends, and a turn that hands work to subagents ends right away, so "done" can show up before the work has started. After that there may be minutes of silence.
 
-The ✅ was the worst part. Hermes adds it when the agent's turn ends, and a turn that delegates ends right away, so "done" showed up before any of the work had happened. I wanted anyone in the channel to be able to glance at it and know if he's still on it.
+This plugin is for anyone in the channel, including people who don't program, to be able to glance at it and know where things stand.
 
 ## How it works
 
@@ -36,6 +43,7 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏳ | Working on it, including while subagents run and while the agent writes up what they found |
 | ✅ | Done, and the answer is in the thread |
 | ❌ | Something broke and the agent couldn't finish |
+| ⏸️ | You stopped it with `/stop` while it was working on its reply |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
 When the agent delegates, the rest goes like this:
@@ -79,6 +87,33 @@ A check mark that appears before the work is finished is worse than no check mar
 **Quiet.**<br>
 One reaction and at most one extra message per delegation, in small grey text. Progress is an edit, and edits don't ping anyone.
 
+## Architecture
+
+Hooks come in, the state is updated, and Discord is made to match it.
+
+<p align="center">
+  <img src="docs/architecture.png" width="100%" alt="Hermes sends hooks to plugin.py, which uses inbox.py and sessions.py to find the conversation and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates Discord." />
+</p>
+
+```text
+.
+├── plugin.yaml          # manifest Hermes reads
+├── __init__.py          # entrypoint Hermes loads
+├── src/better_chat/
+│   ├── __init__.py      # reads the settings and registers the hooks
+│   ├── plugin.py        # turns Hermes hooks into events
+│   ├── inbox.py         # matches a Discord message to its session
+│   ├── sessions.py      # the conversations being followed, with a size limit
+│   ├── tracker.py       # what is happening, and which reaction that means
+│   ├── render.py        # the subagent list as Discord markdown
+│   └── display.py       # makes Discord match: reactions, posting, editing
+├── tests/               # hooks in, reactions and messages out
+├── docs/                # design notes and the diagram above
+└── assets/              # the screenshots in this README
+```
+
+The diagram can be edited by opening [docs/architecture.excalidraw](docs/architecture.excalidraw) in [Excalidraw](https://excalidraw.com). Decisions and what was checked against Hermes are in [docs/DESIGN.md](docs/DESIGN.md).
+
 ## Installation
 
 You need Hermes Agent v0.23.1 with Discord already working.
@@ -111,10 +146,19 @@ You need Hermes Agent v0.23.1 with Discord already working.
 
 4. Restart the gateway.
 
+### Turning it off
+
+```bash
+hermes plugins disable better-chat
+```
+
+Your `settings` stay in `config.yaml` for when you enable it again. To get Hermes' own 👀 and ✅ back, set `discord.reactions: true`.
+
 ## Notes
 
 - **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
 - **It uses a few Hermes internals**, mainly the Discord adapter's reaction methods, because the plugin API can add a reaction but not remove one. After upgrading Hermes, send the agent a message and check that the ⏳ still turns into a ✅.
+- **⏸️ needs a turn in progress.** If you `/stop` after the agent has replied and only its subagents are running, Hermes doesn't tell the plugin, so you get ⏳ and then usually ✅.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
 - **Memory has a ceiling.** It follows the 256 most recently used conversations. A thread left idle for longer than that is treated as new, so its opening message can end up showing an old ✅ next to the new ⏳.
@@ -131,24 +175,6 @@ You need Hermes Agent v0.23.1 with Discord already working.
 | <img src="https://cdn.simpleicons.org/ruff" width="20" height="20" alt="" /> | Ruff | Linting and formatting |
 | <img src="https://cdn.simpleicons.org/pytest" width="20" height="20" alt="" /> | pytest | Tests |
 | <img src="https://cdn.simpleicons.org/githubactions" width="20" height="20" alt="" /> | GitHub Actions | Running all of the above on every pull request |
-
-## What's inside
-
-```text
-.
-├── plugin.yaml          # manifest Hermes reads
-├── __init__.py          # entrypoint Hermes loads
-├── src/better_chat/
-│   ├── plugin.py        # turns Hermes hooks into events
-│   ├── inbox.py         # matches a Discord message to its session
-│   ├── sessions.py      # the conversations being followed, with a size limit
-│   ├── tracker.py       # what is happening, and which reaction that means
-│   ├── render.py        # the subagent list as Discord markdown
-│   └── display.py       # makes Discord match: reactions, posting, editing
-├── tests/               # hooks in, reactions and messages out
-├── docs/DESIGN.md       # decisions, and what was verified against Hermes
-└── assets/              # the images in this README
-```
 
 ## Development
 
@@ -177,17 +203,18 @@ The tests don't need Hermes or Discord. They fire the hooks Hermes would and ass
 - ✅ A header, a tree and numbered agents, so the list reads as agents at work
 - ✅ English and Brazilian Portuguese
 - ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
+- ✅ ⏸️ when you stop the agent
+- ✅ A limit on how much is kept in memory
 
 ### Open
 
 - ⬜ A separate look for subagents that were stopped, which today read as "didn't work"
 - ⬜ Clean up a ⏳ left behind by a gateway restart
+- ⬜ ⏸️ when you stop while only subagents are running
 
 ## Related projects
 
-- [pepper](https://github.com/Petri-Hub/pepper): the Hermes agents this was made for, and how they're configured
-- [lemon-pairing](https://github.com/Petri-Hub/lemon-pairing): another Hermes plugin for Lemon, which connects him to Roblox Studio
-- [roblox-with-swe](https://github.com/Petri-Hub/roblox-with-swe): the game Lemon helps build
+- [pepper](https://github.com/Petri-Hub/pepper): how one set of Hermes agents is configured, including this plugin
 
 ## License
 

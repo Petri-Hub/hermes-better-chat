@@ -1,5 +1,7 @@
 # Design
 
+For how the files fit together, see the [architecture diagram](../README.md#architecture).
+
 ## Rules
 
 1. **✅ never shows while anything is still running.** A turn that ends by delegating is not done. Neither is the moment between the last subagent finishing and the agent writing up the result.
@@ -25,6 +27,7 @@ Out: tool progress, other platforms, percentages, cancelling a subagent.
 | The dispatch was a background one | `post_tool_call` for `delegate_task`, whose result says `"mode": "background"` |
 | That subagent finished | `on_session_end` hook for the child's `session_id` |
 | That subagent's final status | `subagent_stop` hook (`child_status`), after the whole batch |
+| The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
