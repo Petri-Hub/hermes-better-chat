@@ -190,15 +190,12 @@ What's already in place:
 - ✅ Live subagent list under the reply, kept after everything finishes
 - ✅ A header, a tree and numbered agents, so the list reads as agents at work
 - ✅ English and Brazilian Portuguese
-- ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
-- ✅ ⏸️ when you stop the agent
+- ✅ A question reaction for plain-text questions, and the reaction kept on the thread's first message
+- ✅ A pause reaction when you stop the agent
 - ✅ Stopped subagents shown apart from failed ones
 - ✅ A limit on how much is kept in memory
 - ✅ Tool messages quoted, and cleared after the reply
-
-Still open:
-
-- ⬜ ⏸️ when you stop while only subagents are running
+- ✅ A pause reaction when you stop while only subagents are running
 
 ## Getting started
 
