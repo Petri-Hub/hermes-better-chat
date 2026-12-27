@@ -52,15 +52,7 @@
 
 ### Thread status
 
-The reaction sits on the message that opened the thread, because that is the one the channel shows, so a glance down the channel tells the state of every thread. Outside a thread it goes on the last message you sent.
-
-| Reaction | Meaning |
-|:---:|---|
-| ⏳ | Working on it, including while subagents run and while the agent writes up what they found |
-| ✅ | Done, and the answer is in the thread |
-| ❌ | Something broke and the agent couldn't finish |
-| ⏸️ | You stopped it with `/stop` while it was working on its reply |
-| ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
+One reaction on your message that tells whether the agent is working, done, stuck, paused or waiting for you.
 
 <table>
   <tr>
@@ -79,15 +71,19 @@ The reaction sits on the message that opened the thread, because that is the one
   </tr>
 </table>
 
+The reaction sits on the message that opened the thread, because that is the one the channel shows, so a glance down the channel tells the state of every thread. Outside a thread it goes on the last message you sent.
+
+| Reaction | Meaning |
+|:---:|---|
+| ⏳ | Working on it, including while subagents run and while the agent writes up what they found |
+| ✅ | Done, and the answer is in the thread |
+| ❌ | Something broke and the agent couldn't finish |
+| ⏸️ | You stopped it with `/stop` while it was working on its reply |
+| ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
+
 ### Subagent view
 
-When the agent delegates, the rest goes like this:
-
-1. The agent replies as usual.
-2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
-3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
-4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
-5. The agent writes up the result, and only then does your message get its ✅.
+A small live list under the agent's reply that shows who is still working, on what, and how it went.
 
 <table>
   <tr>
@@ -106,19 +102,27 @@ When the agent delegates, the rest goes like this:
   </tr>
 </table>
 
+When the agent delegates, it goes like this:
+
+1. The agent replies as usual.
+2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
+3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
+4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
+5. The agent writes up the result, and only then does your message get its ✅.
+
 ### Tool messages
 
-Hermes can post a line for each tool the agent runs. The plugin makes those lines easier to live with, and each improvement is off until you turn it on:
+Hermes can post a line for each tool the agent runs. These two improvements keep those lines from getting in the way of the conversation.
 
 <table>
   <tr>
     <td align="center" width="50%">
       <strong>Quoted</strong><br>
-      Set apart from what the agent says, with <code>quote_tool_progress: true</code> in the plugin's settings.
+      Set apart from what the agent says.
     </td>
     <td align="center" width="50%">
       <strong>Cleared</strong><br>
-      Removed once the reply arrives, with <code>cleanup_progress: true</code> in Hermes' display settings.
+      Removed once the reply arrives.
     </td>
   </tr>
   <tr>
@@ -126,6 +130,11 @@ Hermes can post a line for each tool the agent runs. The plugin makes those line
     <td align="center" valign="top"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></td>
   </tr>
 </table>
+
+Both are off until you turn them on:
+
+- **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
+- **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
