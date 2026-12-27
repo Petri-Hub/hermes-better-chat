@@ -1,6 +1,12 @@
 import pytest
 
-from better_chat.render import WORDINGS, format_duration, render_batch, short_name
+from better_chat.render import (
+    MAX_NAME_LENGTH,
+    WORDINGS,
+    format_duration,
+    render_batch,
+    short_name,
+)
 from better_chat.tracker import Batch, Status, Subagent
 
 PT = WORDINGS["pt-BR"]
@@ -101,7 +107,7 @@ def test_short_name(goal, expected):
 
 
 def test_short_name_cuts_a_goal_with_no_title():
-    name = short_name("word " * 40)
+    name = short_name("word " * MAX_NAME_LENGTH)
 
-    assert len(name) <= 60
+    assert len(name) <= MAX_NAME_LENGTH
     assert name.endswith("…")
