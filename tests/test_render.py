@@ -111,3 +111,13 @@ def test_short_name_cuts_a_goal_with_no_title():
 
     assert len(name) <= MAX_NAME_LENGTH
     assert name.endswith("…")
+
+
+def test_a_stopped_agent_is_not_a_failed_one():
+    batch = Batch([finished("a", 60), finished("b", 120, Status.STOPPED)])
+
+    assert render_batch(batch, PT) == (
+        "-# 🤖 **2 agentes terminaram** · alguns foram parados\n"
+        "-# ├ ✅ **Agente 1** · a · 1 min\n"
+        "-# └ ⏸️ **Agente 2** · b · parado"
+    )

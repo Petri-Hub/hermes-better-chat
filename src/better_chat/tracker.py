@@ -31,6 +31,7 @@ class Status(Enum):
     WORKING = "working"
     DONE = "done"
     FAILED = "failed"
+    STOPPED = "stopped"
 
 
 @dataclass
@@ -41,8 +42,8 @@ class Subagent:
     status: Status = Status.WORKING
     finished_at: float | None = None
 
-    def finish(self, succeeded: bool, now: float) -> None:
-        self.status = Status.DONE if succeeded else Status.FAILED
+    def finish(self, status: Status, now: float) -> None:
+        self.status = status
         if self.finished_at is None:
             self.finished_at = now
 
@@ -61,9 +62,8 @@ class Batch:
     def finished(self) -> bool:
         return all(s.status is not Status.WORKING for s in self.subagents)
 
-    @property
-    def succeeded(self) -> bool:
-        return all(s.status is Status.DONE for s in self.subagents)
+    def has(self, status: Status) -> bool:
+        return any(s.status is status for s in self.subagents)
 
 
 @dataclass
@@ -72,6 +72,8 @@ class Conversation:
     waiting_for_answer: bool = False
     failed: bool = False
     stopped: bool = False
+    # Work was stopped and no new message has arrived, so what follows is not "done".
+    work_cancelled: bool = False
     asked_question: bool = False
     starting: list[Subagent] = field(default_factory=list)
     batches: list[Batch] = field(default_factory=list)
@@ -95,7 +97,9 @@ class Conversation:
             return Reaction.WAITING_FOR_ANSWER
         return Reaction.FAILED if self.failed else Reaction.DONE
 
-    def turn_started(self) -> None:
+    def turn_started(self, new_message: bool) -> None:
+        if new_message:
+            self.work_cancelled = False
         self.turn_running = True
         self.failed = False
         self.stopped = False
@@ -109,6 +113,8 @@ class Conversation:
         self.turn_running = False
         self.waiting_for_answer = False
         self.failed = not completed and not interrupted
+        if interrupted or self.work_cancelled:
+            self.stopped = True
 
     def stop(self) -> None:
         self.turn_running = False
@@ -124,6 +130,15 @@ class Conversation:
         if in_background and self.starting:
             self.batches = [*self.batches, Batch(self.starting)][-MAX_BATCHES:]
         self.starting = []
+
+    def finish_subagent(self, session_id: str, status: Status, now: float) -> None:
+        subagent = self.find_subagent(session_id)
+        if subagent is None:
+            return
+        subagent.finish(status, now)
+        if status is Status.STOPPED:
+            self.work_cancelled = True
+            self.stopped = self.stopped or not self.turn_running
 
     def find_subagent(self, session_id: str) -> Subagent | None:
         everyone = [*self.starting, *(s for b in self.batches for s in b.subagents)]

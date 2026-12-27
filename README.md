@@ -78,7 +78,7 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏳ | Working on it, including while subagents run and while the agent writes up what they found |
 | ✅ | Done, and the answer is in the thread |
 | ❌ | Something broke and the agent couldn't finish |
-| ⏸️ | You stopped it with `/stop` while it was working on its reply |
+| ⏸️ | You stopped it, or its work was interrupted |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
 ### Subagent view
@@ -106,7 +106,7 @@ When the agent delegates, it goes like this:
 
 1. The agent replies as usual.
 2. A list of its subagents is posted right under that reply, under a **🤖 3 agents working** header, one numbered line per agent, each with ⏳.
-3. Every subagent that finishes gets ✅ and how long it took. The message is edited in place, so nobody is notified.
+3. Every subagent that finishes gets ✅ and how long it took, ❌ if it failed or ⏸️ if it was stopped. The message is edited in place, so nobody is notified.
 4. Once all of them have finished, the header changes to **🤖 3 agents finished** in 4 min and every line stays, so you can see who did what and how long it took.
 5. The agent writes up the result, and only then does your message get its ✅.
 
@@ -192,13 +192,12 @@ What's already in place:
 - ✅ English and Brazilian Portuguese
 - ✅ ❓ for plain-text questions, and the reaction kept on the thread's first message
 - ✅ ⏸️ when you stop the agent
+- ✅ Stopped subagents shown apart from failed ones
 - ✅ A limit on how much is kept in memory
 - ✅ Tool messages quoted, and cleared after the reply
 
 Still open:
 
-- ⬜ A separate look for subagents that were stopped, which today read as "didn't work"
-- ⬜ Clean up a ⏳ left behind by a gateway restart
 - ⬜ ⏸️ when you stop while only subagents are running
 
 ## Getting started
