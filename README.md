@@ -137,13 +137,13 @@ You need Hermes Agent v0.23.1 with Discord already working.
 .
 ├── plugin.yaml          # manifest Hermes reads
 ├── __init__.py          # entrypoint Hermes loads
-├── better_chat/
+├── src/better_chat/
 │   ├── plugin.py        # turns Hermes hooks into events
 │   ├── tracker.py       # what is happening, and which reaction that means
 │   ├── render.py        # the subagent list as Discord markdown
 │   └── display.py       # makes Discord match: reactions, posting, editing
 ├── tests/               # hooks in, reactions and messages out
-├── docs/design.md       # decisions, and what was verified against Hermes
+├── docs/DESIGN.md       # decisions, and what was verified against Hermes
 └── assets/              # the images in this README
 ```
 
