@@ -184,14 +184,17 @@ def test_a_turn_that_fails(chat):
     assert message.reactions == ["❌"]
 
 
-def test_stopping_the_agent_removes_the_reaction(chat):
+def test_stopping_the_agent_pauses_the_reaction(chat):
     message = chat.says()
 
     chat.fire("agent_loop_stopped", session_key=KEY)
-    assert message.reactions == []
+    assert message.reactions == ["⏸️"]
 
     chat.turn_ends(completed=False, interrupted=True)
-    assert message.reactions == []
+    assert message.reactions == ["⏸️"]
+
+    chat.turn_starts()
+    assert message.reactions == ["⏳"]
 
 
 def test_a_question_waits_for_the_user(chat):

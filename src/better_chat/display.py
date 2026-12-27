@@ -76,16 +76,14 @@ class Display:
                 if finished and batch.posted_text == text:
                     self._forget_if_picked_up(batch)
 
-    async def _show_reaction(self, target: Any, reaction: Reaction | None) -> None:
-        wanted = (target, reaction) if reaction else None
+    async def _show_reaction(self, target: Any, reaction: Reaction) -> None:
+        wanted = (target, reaction)
         if _same_reaction(wanted, self._shown):
             return
         if self._shown:
             message, shown_reaction = self._shown
             await self._adapter._remove_reaction(message, shown_reaction.value)
             self._shown = None
-        if not wanted:
-            return
         if await self._adapter._add_reaction(target, reaction.value):
             self._shown = wanted
         elif target is not self._fallback:
@@ -112,8 +110,6 @@ class Display:
                 self._conversation.batches.remove(batch)
 
 
-def _same_reaction(first: tuple[Any, Reaction] | None, second: tuple[Any, Reaction] | None) -> bool:
+def _same_reaction(wanted: tuple[Any, Reaction], shown: tuple[Any, Reaction] | None) -> bool:
     """Discord hands out a different object each time for the same message, so compare ids."""
-    if first is None or second is None:
-        return first is second
-    return first[0].id == second[0].id and first[1] is second[1]
+    return shown is not None and wanted[0].id == shown[0].id and wanted[1] is shown[1]

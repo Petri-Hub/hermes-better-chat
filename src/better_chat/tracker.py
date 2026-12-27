@@ -23,6 +23,7 @@ class Reaction(StrEnum):
     WORKING = "⏳"
     DONE = "✅"
     FAILED = "❌"
+    PAUSED = "⏸️"
     WAITING_FOR_ANSWER = "❓"
 
 
@@ -83,9 +84,9 @@ class Conversation:
         )
 
     @property
-    def reaction(self) -> Reaction | None:
+    def reaction(self) -> Reaction:
         if self.stopped:
-            return None
+            return Reaction.PAUSED
         if self.waiting_for_answer:
             return Reaction.WAITING_FOR_ANSWER
         if self.busy:
