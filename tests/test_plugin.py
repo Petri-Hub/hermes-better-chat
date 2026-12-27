@@ -542,3 +542,40 @@ def test_a_dispatch_that_never_reported_back_is_forgotten(chat):
     chat.turn_ends()
 
     assert message.reactions == ["✅"]
+
+
+def test_an_interrupted_turn_is_paused_without_a_stop_hook(chat):
+    message = chat.says()
+
+    chat.turn_ends(completed=False, interrupted=True)
+
+    assert message.reactions == ["⏸️"]
+
+
+def test_stopping_only_subagents_stays_paused_after_the_results(chat):
+    message = chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.reply_is_delivered()
+
+    chat.fire("on_session_end", session_id="a", completed=False, interrupted=True)
+    chat.batch_ends(a="interrupted")
+    assert message.reactions == ["⏸️"]
+    assert chat.posted == ["-# 🤖 **1 agente parado**\n-# └ ⏸️ **Agente 1** · a · parado"]
+
+    chat.turn_starts()
+    assert message.reactions == ["⏳"]
+    chat.turn_ends()
+    assert message.reactions == ["⏸️"]
+
+
+def test_a_new_message_after_a_stop_can_be_done(chat):
+    chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+    chat.batch_ends(a="interrupted")
+
+    message = chat.says()
+    chat.turn_ends()
+
+    assert message.reactions == ["✅"]

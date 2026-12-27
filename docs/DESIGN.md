@@ -29,7 +29,7 @@ Out: other platforms, percentages, cancelling a subagent.
 | The dispatch was a background one | `post_tool_call` for `delegate_task`, whose result says `"mode": "background"` |
 | That subagent finished | `on_session_end` hook for the child's `session_id` |
 | That subagent's final status | `subagent_stop` hook (`child_status`), after the whole batch |
-| The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running |
+| The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running. Also an interrupted `on_session_end`, or a `subagent_stop` with `child_status` `interrupted` |
 | Quote the tool messages | Wraps `_send_progress_text`, `_edit_progress_message` and `_progress_edit_state` of `GatewayTurnProgressMixin`, only for adapters flagged by a profile that set `quote_tool_progress` |
 | Remove the tool messages after the reply | Hermes' `display.cleanup_progress`, after adding `delete_message` to the Discord adapter class when it has none |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |

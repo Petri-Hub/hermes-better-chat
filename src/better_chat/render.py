@@ -14,6 +14,7 @@ ZERO_WIDTH_SPACE = "​"
 MIDDLE_BRANCH = "├"
 LAST_BRANCH = "└"
 SEPARATOR = " · "
+ICONS = {Status.WORKING: "⏳", Status.DONE: "✅", Status.FAILED: "❌", Status.STOPPED: "⏸️"}
 
 
 @dataclass(frozen=True)
@@ -29,15 +30,18 @@ class Phrase:
 class Wording:
     agent: str
     failed: str
+    stopped: str
     working: Phrase
     finished: Phrase
     some_failed: Phrase
+    some_stopped: Phrase
 
 
 WORDINGS = {
     "en": Wording(
         agent="Agent",
         failed="didn't work",
+        stopped="stopped",
         working=Phrase("🤖 **1 agent working**", "🤖 **{count} agents working**"),
         finished=Phrase(
             "🤖 **1 agent finished** in {duration}",
@@ -47,10 +51,15 @@ WORDINGS = {
             "🤖 **1 agent finished** · something didn't work",
             "🤖 **{count} agents finished** · something didn't work",
         ),
+        some_stopped=Phrase(
+            "🤖 **1 agent stopped**",
+            "🤖 **{count} agents finished** · some were stopped",
+        ),
     ),
     "pt-BR": Wording(
         agent="Agente",
         failed="não deu certo",
+        stopped="parado",
         working=Phrase("🤖 **1 agente trabalhando**", "🤖 **{count} agentes trabalhando**"),
         finished=Phrase(
             "🤖 **1 agente terminou** em {duration}",
@@ -59,6 +68,10 @@ WORDINGS = {
         some_failed=Phrase(
             "🤖 **1 agente terminou** · algo não deu certo",
             "🤖 **{count} agentes terminaram** · algo não deu certo",
+        ),
+        some_stopped=Phrase(
+            "🤖 **1 agente parado**",
+            "🤖 **{count} agentes terminaram** · alguns foram parados",
         ),
     ),
 }
@@ -97,10 +110,12 @@ def _branch(position: int, count: int) -> str:
 
 
 def _line(subagent: Subagent, position: int, wording: Wording) -> str:
-    icon = {Status.WORKING: "⏳", Status.DONE: "✅", Status.FAILED: "❌"}[subagent.status]
+    icon = ICONS[subagent.status]
     details = [f"**{wording.agent} {position}**", short_name(subagent.goal)]
     if subagent.status is Status.FAILED:
         details.append(wording.failed)
+    elif subagent.status is Status.STOPPED:
+        details.append(wording.stopped)
     elif subagent.status is Status.DONE:
         details.append(format_duration(subagent.finished_at - subagent.started_at))
     return f"{icon} {SEPARATOR.join(part for part in details if part)}"
@@ -109,7 +124,9 @@ def _line(subagent: Subagent, position: int, wording: Wording) -> str:
 def _header(batch: Batch, wording: Wording) -> Phrase:
     if not batch.finished:
         return wording.working
-    return wording.finished if batch.succeeded else wording.some_failed
+    if batch.has(Status.FAILED):
+        return wording.some_failed
+    return wording.some_stopped if batch.has(Status.STOPPED) else wording.finished
 
 
 def _duration(batch: Batch) -> str:

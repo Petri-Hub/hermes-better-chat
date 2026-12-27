@@ -12,11 +12,12 @@ from .display import Display
 from .inbox import PLATFORM, Inbox
 from .render import Wording
 from .sessions import Session, Sessions
-from .tracker import Conversation, Subagent, ends_with_question
+from .tracker import Conversation, Status, Subagent, ends_with_question
 
 CLARIFY_TOOL = "clarify"
 DELEGATE_TOOL = "delegate_task"
 COMPLETED = "completed"
+INTERRUPTED = "interrupted"
 
 
 class BetterChat:
@@ -74,7 +75,7 @@ class BetterChat:
             if incoming:
                 session.display.follow(*incoming)
             session.agent_session_id = session_id
-            session.conversation.turn_started()
+            session.conversation.turn_started(new_message=incoming is not None)
         session.display.refresh()
 
     def on_reply_written(self, session_id: str, assistant_response: Any = "", **_: Any) -> None:
@@ -92,7 +93,8 @@ class BetterChat:
         with self._lock:
             parent = self._sessions.by_subagent(session_id)
             if parent:
-                self._finish_subagent(parent, session_id, completed and not interrupted)
+                status = _outcome(completed, interrupted)
+                parent.conversation.finish_subagent(session_id, status, self._clock())
         if parent:
             parent.display.refresh()
         else:
@@ -154,7 +156,8 @@ class BetterChat:
             session = self._sessions.by_subagent(child_session_id)
             if session is None:
                 return
-            self._finish_subagent(session, child_session_id, child_status == COMPLETED)
+            status = _outcome(child_status == COMPLETED, child_status == INTERRUPTED)
+            session.conversation.finish_subagent(child_session_id, status, self._clock())
         session.display.refresh()
 
     def on_stopped(self, session_key: str, **_: Any) -> None:
@@ -169,10 +172,11 @@ class BetterChat:
         conversation = Conversation()
         return Session(conversation, Display(conversation, self._lock, self._wording))
 
-    def _finish_subagent(self, session: Session, child_session_id: str, succeeded: bool) -> None:
-        subagent = session.conversation.find_subagent(child_session_id)
-        if subagent:
-            subagent.finish(succeeded, self._clock())
+
+def _outcome(completed: bool, interrupted: bool) -> Status:
+    if interrupted:
+        return Status.STOPPED
+    return Status.DONE if completed else Status.FAILED
 
 
 def _ran_in_background(result: Any) -> bool:
