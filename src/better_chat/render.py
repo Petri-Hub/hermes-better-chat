@@ -29,7 +29,6 @@ class Phrase:
 @dataclass(frozen=True)
 class StatsWording:
     title: str
-    summary: str
     time: str
     total: str
     model_time: str
@@ -59,9 +58,9 @@ class Wording:
     finished: Phrase
     some_failed: Phrase
     some_stopped: Phrase
-    notes: Phrase
+    notes: str
     left_out: Phrase
-    thoughts: Phrase
+    thoughts: str
     thoughts_left_out: Phrase
     stats: StatsWording
 
@@ -84,15 +83,14 @@ WORDINGS = {
             "🤖 **1 agent stopped**",
             "🤖 **{count} agents finished** · some were stopped",
         ),
-        notes=Phrase("💬 1 comment while working", "💬 {count} comments while working"),
+        notes="💬 Comments",
         left_out=Phrase("-# [1 earlier comment]", "-# [{count} earlier comments]"),
-        thoughts=Phrase("🧠 1 reasoning step", "🧠 {count} reasoning steps"),
+        thoughts="🧠 Reasoning",
         thoughts_left_out=Phrase(
             "-# [1 earlier reasoning step]", "-# [{count} earlier reasoning steps]"
         ),
         stats=StatsWording(
             title="📊 Statistics",
-            summary="{time} · tools: {tools} · errors: {errors}",
             time="**⏱️ Time**",
             total="Total",
             model_time="Model",
@@ -130,17 +128,14 @@ WORDINGS = {
             "🤖 **1 agente parado**",
             "🤖 **{count} agentes terminaram** · alguns foram parados",
         ),
-        notes=Phrase(
-            "💬 1 comentário durante o trabalho", "💬 {count} comentários durante o trabalho"
-        ),
+        notes="💬 Comentários",
         left_out=Phrase("-# [1 comentário anterior]", "-# [{count} comentários anteriores]"),
-        thoughts=Phrase("🧠 1 passo de raciocínio", "🧠 {count} passos de raciocínio"),
+        thoughts="🧠 Raciocínio",
         thoughts_left_out=Phrase(
             "-# [1 passo de raciocínio anterior]", "-# [{count} passos de raciocínio anteriores]"
         ),
         stats=StatsWording(
             title="📊 Estatísticas",
-            summary="{time} · ferramentas: {tools} · erros: {errors}",
             time="**⏱️ Tempo**",
             total="Total",
             model_time="Modelo",

@@ -628,7 +628,7 @@ def test_notes_move_into_one_section_after_the_reply(folding):
     finish(folding)
 
     [item] = folding.sections
-    assert item["label"] == "💬 2 comentários durante o trabalho"
+    assert item["label"] == "💬 Comentários"
     assert item["components"][0]["content"] == "- Vou olhar.\n- Vou corrigir."
     assert folding.deleted == ["1", "2"]
 
@@ -731,7 +731,7 @@ def test_notes_go_between_the_reply_and_its_footer(joining):
     finish(joining)
 
     [components] = joining.edits
-    assert shown(components) == ["Pronto.", "---", "- Vou olhar.", "muse-ember-1.1 · 72% · 4m57s"]
+    assert shown(components) == ["Pronto.", "---", "- Vou olhar.", "> muse-ember-1.1 · 72% · 4m57s"]
     assert joining.sections == [] and joining.deleted == ["1"]
 
 
@@ -823,7 +823,7 @@ def test_a_reply_carries_comments_reasoning_and_statistics(detailed):
     comments, thinking, stats = items(detailed.edits[0])
     assert text_of(comments) == "- Vou olhar."
     assert text_of(thinking) == "- Preciso olhar os testes."
-    assert stats["description"] == "1m40s · ferramentas: 3 · erros: 0"
+    assert "description" not in stats
     for line in ("Total: **1m40s**", "▰▰▰▱▱▱▱▱▱▱ 30% 30s", "72% (144k / 200k)", "cache: 50%"):
         assert line in text_of(stats)
     assert "- `terminal`: 2× · 4s" in text_of(stats)

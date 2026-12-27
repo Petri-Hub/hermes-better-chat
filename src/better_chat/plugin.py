@@ -14,7 +14,7 @@ from .interim import Extras, restore_quote
 from .render import Wording
 from .sessions import Session, Sessions
 from .tracker import Conversation, Status, Subagent, ends_with_question
-from .turn import TurnLog, statistics, summary
+from .turn import TurnLog, statistics
 
 CLARIFY_TOOL = "clarify"
 DELEGATE_TOOL = "delegate_task"
@@ -147,9 +147,8 @@ class BetterChat:
         if not self._show_stats:
             return Extras(self._fold_notes, thoughts)
         seconds = self._clock() - log.started_at
-        wording = self._wording.stats
-        stats = statistics(log, seconds, wording)
-        return Extras(self._fold_notes, thoughts, stats, summary(log, seconds, wording))
+        stats = statistics(log, seconds, self._wording.stats)
+        return Extras(self._fold_notes, thoughts, stats)
 
     def on_model_called(
         self,

@@ -67,13 +67,6 @@ class TurnLog:
         self.slowest_tool = max(self.slowest_tool, (seconds, name))
 
 
-def summary(log: TurnLog, seconds: float, wording: StatsWording) -> str:
-    """The line shown while the statistics are closed."""
-    return wording.summary.format(
-        time=_clock(seconds), tools=log.tool_uses.total(), errors=log.tool_errors + log.api_errors
-    )
-
-
 def statistics(log: TurnLog, seconds: float, wording: StatsWording) -> str:
     tools_seconds = sum(log.tool_seconds.values())
     lines = [wording.time, f"- {wording.total}: **{_clock(seconds)}**"]

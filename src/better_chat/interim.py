@@ -51,7 +51,6 @@ class Extras(NamedTuple):
     fold_notes: bool = True
     thoughts: tuple[str, ...] = ()
     stats: str = ""
-    stats_summary: str = ""
 
 
 class Note(NamedTuple):
@@ -172,7 +171,7 @@ async def _join_reply(
         if room - len(extras.stats) < MIN_ROOM:
             return False
         section = _sections(texts, room, wording, extras)
-        components = [_text(body), _divider(), section, *([_text(footer)] if footer else [])]
+        components = [_text(body), _divider(), section, *([_text(f"> {footer}")] if footer else [])]
         await _edit(adapter, channel_id, message_id, _reply_message(components))
     except Exception as error:
         logger.warning("better-chat: could not put the sections in the reply: %s", error)
@@ -192,12 +191,12 @@ def _sections(texts: list[str], room: int, wording: Wording, extras: Extras) -> 
     items = []
     if texts and wanted_notes:
         shown = _newest(texts, for_notes, wording.left_out)
-        items.append(_item(wording.notes.format(len(texts)), shown))
+        items.append(_item(wording.notes, shown))
     if thoughts:
         shown = _newest(thoughts, for_thoughts, wording.thoughts_left_out)
-        items.append(_item(wording.thoughts.format(len(thoughts)), shown))
+        items.append(_item(wording.thoughts, shown))
     if extras.stats:
-        items.append(_item(wording.stats.title, extras.stats, extras.stats_summary))
+        items.append(_item(wording.stats.title, extras.stats))
     return {"type": COLLAPSIBLE, "items": items}
 
 
@@ -241,9 +240,8 @@ def _divider() -> dict:
     return {"type": SEPARATOR, "divider": True, "spacing": LARGE_SPACING}
 
 
-def _item(label: str, text: str, description: str = "") -> dict:
-    item = {"label": label, "components": [_text(text)]}
-    return {**item, "description": description} if description else item
+def _item(label: str, text: str) -> dict:
+    return {"label": label, "components": [_text(text)]}
 
 
 def _section_message(section: dict) -> dict:
