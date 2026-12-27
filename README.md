@@ -184,9 +184,18 @@ One reaction and at most one extra message per delegation, in small grey text. P
 
 ## Roadmap
 
-Everything planned so far is in place.
+What's already in place:
 
-Your message carries one status reaction, which stays on the thread's first message and also covers questions asked in plain text and tasks you stop, even when only subagents are still running. Subagents appear in a live list under the reply, drawn as a numbered tree that remains after they finish, with stopped ones set apart from failed ones. Tool messages are quoted and then cleared once the reply arrives. The plugin speaks English and Brazilian Portuguese, and it limits how much it keeps in memory.
+- ✅ One status reaction on the user's message
+- ✅ Live subagent list under the reply, kept after everything finishes
+- ✅ A header, a tree and numbered agents, so the list reads as agents at work
+- ✅ English and Brazilian Portuguese
+- ✅ A question reaction for plain-text questions, and the reaction kept on the thread's first message
+- ✅ A pause reaction when you stop the agent
+- ✅ Stopped subagents shown apart from failed ones
+- ✅ A limit on how much is kept in memory
+- ✅ Tool messages quoted, and cleared after the reply
+- ✅ A pause reaction when you stop while only subagents are running
 
 ## Getting started
 
