@@ -3,6 +3,7 @@
 - **Subagents have to run in the background**, which is what Hermes does on Discord by default. With `delegation.gateway_mode: inline`, or with interim messages turned off, they run inside the turn and no list is posted.
 - **It uses a few Hermes internals.** The plugin API can add a reaction but not remove one, so it uses the Discord adapter's reaction methods. For the tool messages it changes Hermes' classes while the gateway runs. After upgrading Hermes, send the agent a message that needs a tool, and check the ⏳, the ✅ and the tool lines.
 - **Don't quote twice.** If you already patch Hermes to quote its tool messages, remove that patch before turning `quote_tool_progress` on.
+- **Folding notes is for replies that aren't streamed.** With Hermes' `streaming` on, the text between tools is part of the stream and stays as it is. It also needs a Discord client that shows collapsible sections, which Discord added in December 2026.
 - **Clearing needs no setting in the plugin.** It adds what Hermes v0.23.1 lacks on Discord, `delete_message`, so `cleanup_progress` works. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.

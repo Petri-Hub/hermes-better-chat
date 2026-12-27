@@ -22,6 +22,10 @@ config_schema:
     type: bool
     default: false
     description: Show Hermes' tool messages as a quote.
+  fold_interim_messages:
+    type: bool
+    default: false
+    description: Fold what the agent says between tool calls into a collapsed section.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission

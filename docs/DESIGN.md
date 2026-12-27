@@ -32,6 +32,7 @@ Out: other platforms, percentages, cancelling a subagent.
 | The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running. Also an interrupted `on_session_end`, or a `subagent_stop` with `child_status` `interrupted` |
 | Quote the tool messages | Wraps `_send_progress_text`, `_edit_progress_message` and `_progress_edit_state` of `GatewayTurnProgressMixin`, only for adapters flagged by a profile that set `quote_tool_progress` |
 | Remove the tool messages after the reply | Hermes' `display.cleanup_progress`, after adding `delete_message` to the Discord adapter class when it has none |
+| Fold the notes between tool calls | Wraps `GatewayStreamConsumer._send_commentary` and the flagged adapter's `send` to learn the message ids. After the reply, posts them as a Discord collapsible with notifications suppressed, then deletes the originals |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
@@ -46,6 +47,7 @@ A gateway runs for weeks and Hermes has no hook for "this conversation is over",
 | Sessions | 256, dropping the least recently used idle one first |
 | Messages seen or admitted, waiting for a turn | 256 of each |
 | Subagent lists per session | 16. Each is forgotten once it is shown and its results are picked up |
+| Notes waiting to be folded | 200 per conversation, 256 conversations. Cleared when the next turn starts |
 | Subagents still being dispatched | Cleared when the next turn starts |
 
 Sessions are found by scanning those 256, not through extra indexes by session id. There is then nothing to clean up separately when one is dropped.

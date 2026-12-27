@@ -22,6 +22,7 @@ class Session:
     conversation: Conversation
     display: Display
     agent_session_id: str = ""
+    reply: str = ""
 
 
 class Sessions:

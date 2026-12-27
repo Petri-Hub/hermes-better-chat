@@ -112,7 +112,7 @@ When the agent delegates, it goes like this:
 
 ### Tool messages
 
-Hermes can post a line for each tool the agent runs. These two improvements keep those lines from getting in the way of the conversation.
+Hermes can post a line for each tool the agent runs. The agent also writes short notes between those tools. These improvements keep both from getting in the way of the conversation.
 
 <table>
   <tr>
@@ -131,10 +131,11 @@ Hermes can post a line for each tool the agent runs. These two improvements keep
   </tr>
 </table>
 
-Both are off until you turn them on:
+All three are off until you turn them on:
 
 - **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
 - **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
+- **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a single collapsed section below it, sent silently, which you can open to read them. A task that fails or that you stop keeps them as they are.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
@@ -195,6 +196,7 @@ What's already in place:
 - ✅ Stopped subagents shown apart from failed ones
 - ✅ A limit on how much is kept in memory
 - ✅ Tool messages quoted, and cleared after the reply
+- ✅ Notes between tool calls folded into one collapsed section
 - ✅ A pause reaction when you stop while only subagents are running
 
 ## Getting started

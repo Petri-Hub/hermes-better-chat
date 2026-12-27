@@ -8,6 +8,7 @@ import pytest
 
 from better_chat import display as display_module
 from better_chat import inbox as inbox_module
+from better_chat import interim as interim_module
 from better_chat import sessions as sessions_module
 from better_chat import tracker as tracker_module
 from better_chat.plugin import BetterChat
@@ -579,3 +580,97 @@ def test_a_new_message_after_a_stop_can_be_done(chat):
     chat.turn_ends()
 
     assert message.reactions == ["✅"]
+
+
+class Consumer:
+    """The part of Hermes' stream consumer that sends what the agent says between tool calls."""
+
+    def __init__(self, adapter):
+        self.adapter, self.chat_id = adapter, "thread-1"
+
+    async def _send_commentary(self, text):
+        return (await self.adapter.send(self.chat_id, text)).success
+
+
+@pytest.fixture
+def folding(chat, monkeypatch):
+    """A chat whose profile asked for folding, and what Discord was told to do."""
+    consumer = type("FreshConsumer", (Consumer,), {"_send_commentary": Consumer._send_commentary})
+    sections, deleted = [], []
+
+    async def post(adapter, channel_id, payload):
+        sections.append(payload["components"][0]["items"][0])
+
+    async def delete_message(chat_id, message_id):
+        deleted.append(message_id)
+
+    monkeypatch.setattr(interim_module, "_post", post)
+    chat.adapter.delete_message = delete_message
+    interim_module.prepare_notes(chat.adapter, consumer)
+    chat.narrates = lambda *texts: [
+        asyncio.run(consumer(chat.adapter)._send_commentary(text)) for text in texts
+    ]
+    chat.sections, chat.deleted = sections, deleted
+    return chat
+
+
+def finish(chat, reply="Pronto.", **ending):
+    chat.replies(reply)
+    chat.turn_ends(**ending)
+    chat.reply_is_delivered()
+
+
+def test_notes_move_into_one_section_after_the_reply(folding):
+    folding.says()
+    folding.narrates("Vou olhar.", "Vou corrigir.")
+
+    finish(folding)
+
+    [item] = folding.sections
+    assert item["label"] == "📝 2 anotações do caminho"
+    assert item["components"][0]["content"] == "Vou olhar.\n\nVou corrigir."
+    assert folding.deleted == ["1", "2"]
+
+
+@pytest.mark.parametrize("ending", [{"completed": False}, {"interrupted": True}])
+def test_notes_stay_when_the_turn_did_not_finish(folding, ending):
+    folding.says()
+    folding.narrates("Vou olhar.")
+
+    finish(folding, **ending)
+    folding.says()
+    finish(folding)
+
+    assert folding.sections == [] and folding.deleted == []
+
+
+def test_a_note_that_is_the_reply_stays_in_the_open(folding):
+    folding.says()
+    folding.narrates("Pronto.")
+
+    finish(folding)
+
+    assert folding.sections == [] and folding.deleted == []
+
+
+def test_long_notes_use_more_than_one_section(folding):
+    folding.says()
+    folding.narrates("a" * 3000, "b" * 3000, "c")
+
+    finish(folding)
+
+    assert len(folding.sections) == 2
+    assert folding.deleted == ["1", "2", "3"]
+
+
+def test_nothing_is_deleted_when_discord_refuses_the_section(folding, monkeypatch):
+    async def refuse(*args):
+        raise RuntimeError("400")
+
+    monkeypatch.setattr(interim_module, "_post", refuse)
+    folding.says()
+    folding.narrates("Vou olhar.", "Vou corrigir.")
+
+    finish(folding)
+
+    assert folding.deleted == []

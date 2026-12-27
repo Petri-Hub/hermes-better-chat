@@ -10,6 +10,8 @@ import functools
 import logging
 from typing import Any
 
+from .interim import prepare_notes
+
 logger = logging.getLogger(__name__)
 
 # Set on the adapters whose profile asked for quotes. The wrapped methods are shared by every
@@ -85,8 +87,8 @@ def wrap_progress_methods(mixin: type) -> bool:
     return True
 
 
-def prepare_adapter(adapter: Any, quoted: bool) -> None:
-    """Apply both to a profile's Discord adapter."""
+def prepare_adapter(adapter: Any, quoted: bool, folded: bool = False) -> None:
+    """Apply the changes a profile asked for to its Discord adapter."""
     try:
         from gateway.platforms.base import BasePlatformAdapter
 
@@ -96,5 +98,9 @@ def prepare_adapter(adapter: Any, quoted: bool) -> None:
 
             if wrap_progress_methods(GatewayTurnProgressMixin):
                 setattr(adapter, QUOTE_FLAG, True)
+        if folded:
+            from gateway.stream_consumer import GatewayStreamConsumer
+
+            prepare_notes(adapter, GatewayStreamConsumer)
     except Exception:
-        logger.warning("better-chat: could not adjust the tool messages", exc_info=True)
+        logger.warning("better-chat: could not adjust Hermes' messages", exc_info=True)

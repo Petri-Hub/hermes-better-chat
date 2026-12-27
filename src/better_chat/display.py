@@ -9,8 +9,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+from collections.abc import Callable
 from typing import Any
 
+from .interim import fold_notes, forget_notes
 from .render import Wording, render_batch
 from .tracker import Batch, Conversation, Reaction
 
@@ -41,19 +43,36 @@ class Display:
     def refresh(self) -> None:
         asyncio.run_coroutine_threadsafe(self._reconcile(), self._runner._gateway_loop)
 
+    def keep_notes(self) -> None:
+        forget_notes(self._adapter, self._chat_id)
+
+    def fold_notes_after_reply(self, session_key: str, reply: str) -> None:
+        adapter, chat_id, title = self._adapter, self._chat_id, self._wording.notes
+
+        def fold() -> None:
+            coroutine = fold_notes(adapter, chat_id, reply, title)
+            asyncio.run_coroutine_threadsafe(coroutine, self._runner._gateway_loop)
+
+        self._after_reply(session_key, fold)
+
     def reveal_lists_after_reply(self, session_key: str) -> None:
         """Post new lists once Hermes has sent the reply, so they appear under it."""
         if all(batch.visible for batch in self._conversation.batches):
             return
+        if not self._after_reply(session_key, self._reveal_lists):
+            logger.warning("better-chat: could not wait for the reply, posting the list now")
+            self._reveal_lists()
+
+    def _after_reply(self, session_key: str, callback: Callable[[], None]) -> bool:
         try:
             self._adapter.register_post_delivery_callback(
                 session_key,
-                self._reveal_lists,
+                callback,
                 generation=self._runner._current_session_run_generation(session_key),
             )
         except Exception:
-            logger.warning("better-chat: could not wait for the reply, posting the list now")
-            self._reveal_lists()
+            return False
+        return True
 
     def _reveal_lists(self) -> None:
         with self._state_lock:

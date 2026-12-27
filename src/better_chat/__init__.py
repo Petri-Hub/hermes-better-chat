@@ -18,10 +18,12 @@ def register(ctx: Any) -> None:
     language = ctx.get_config("language", DEFAULT_LANGUAGE)
     quoted = ctx.get_config("quote_tool_progress", False) is True
 
+    folded = ctx.get_config("fold_interim_messages", False) is True
+
     plugin = BetterChat(
         wording=WORDINGS.get(language, WORDINGS[DEFAULT_LANGUAGE]),
         current_session_key=lambda: get_session_env("HERMES_SESSION_KEY"),
-        prepare_adapter=partial(prepare_adapter, quoted=quoted),
+        prepare_adapter=partial(prepare_adapter, quoted=quoted, folded=folded),
     )
 
     for hook, callback in plugin.hooks().items():

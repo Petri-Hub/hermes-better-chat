@@ -76,6 +76,8 @@ class BetterChat:
                 session.display.follow(*incoming)
             session.agent_session_id = session_id
             session.conversation.turn_started(new_message=incoming is not None)
+            session.reply = ""
+            session.display.keep_notes()
         session.display.refresh()
 
     def on_reply_written(self, session_id: str, assistant_response: Any = "", **_: Any) -> None:
@@ -85,6 +87,7 @@ class BetterChat:
             session = self._sessions.by_agent(session_id)
             if session:
                 session.conversation.asked_question = ends_with_question(assistant_response)
+                session.reply = assistant_response
 
     def on_turn_ended(
         self, session_id: str, completed: bool = False, interrupted: bool = False, **_: Any
@@ -106,7 +109,11 @@ class BetterChat:
             if session is None:
                 return
             session.conversation.turn_ended(completed, interrupted)
-        session.display.reveal_lists_after_reply(self._current_session_key())
+        session_key = self._current_session_key()
+        # A turn that failed or was stopped keeps its notes, to show how far it got.
+        if completed and not interrupted and session.reply:
+            session.display.fold_notes_after_reply(session_key, session.reply)
+        session.display.reveal_lists_after_reply(session_key)
         session.display.refresh()
 
     def on_tool_started(self, tool_name: str, session_id: str = "", **_: Any) -> None:
