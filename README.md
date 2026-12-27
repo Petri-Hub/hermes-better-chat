@@ -62,11 +62,22 @@ The reaction sits on the message that opened the thread, because that is the one
 | ⏸️ | You stopped it with `/stop` while it was working on its reply |
 | ❓ | The agent asked you something and is waiting for the answer, either with Hermes' `clarify` tool or by ending its reply with a question |
 
-**The agent needs you.** A question turns the reaction into a question mark until you answer. A reply counts as a question when its last line ends with `?`.
-
-<p align="center">
-  <img src="assets/question.png" width="100%" alt="A Discord message with a question mark reaction, and the agent asking whether the hood should be up or down." />
-</p>
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Done</strong><br>
+      A check mark, only once the answer is in the thread.
+    </td>
+    <td align="center" width="50%">
+      <strong>Needs you</strong><br>
+      A question mark until you answer. A reply that ends with <code>?</code> counts.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/thread-done.png" width="100%" alt="A Discord message with a check mark reaction and its finished thread." /></td>
+    <td align="center" valign="top"><img src="assets/thread-question.png" width="100%" alt="A Discord message with a question mark reaction and its thread." /></td>
+  </tr>
+</table>
 
 ### Subagent view
 
@@ -95,16 +106,28 @@ When the agent delegates, the rest goes like this:
   </tr>
 </table>
 
-The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
-
 ### Tool messages
 
-Hermes can post a line for each tool the agent runs. The plugin makes those lines easier to live with:
+Hermes can post a line for each tool the agent runs. The plugin makes those lines easier to live with, and each improvement is off until you turn it on:
 
-| Improvement | What happens | How to turn it on |
-|---|---|---|
-| **Quoted** | The lines show as a block quote, apart from what the agent says | `quote_tool_progress: true` in the plugin's settings |
-| **Cleared** | The lines are removed once the reply arrives | `cleanup_progress: true` in Hermes' display settings |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Quoted</strong><br>
+      Set apart from what the agent says, with <code>quote_tool_progress: true</code> in the plugin's settings.
+    </td>
+    <td align="center" width="50%">
+      <strong>Cleared</strong><br>
+      Removed once the reply arrives, with <code>cleanup_progress: true</code> in Hermes' display settings.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/tools-quoted.png" width="100%" alt="The agent's message followed by four tool lines inside a block quote." /></td>
+    <td align="center" valign="top"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></td>
+  </tr>
+</table>
+
+The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
 ## Philosophy
 
