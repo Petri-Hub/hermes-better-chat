@@ -15,15 +15,7 @@
 
 ## About
 
-> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord look and feel better. Hermes marks a message ✅ when the agent's turn ends, even if subagents have only just started, so this shows what is really going on, in a way anyone in the channel can read.
-
-## How it works
-
-<p align="center">
-  <img src="assets/how-it-works.svg" alt="A Discord message reaches Hermes, which fires hooks. plugin.py uses inbox.py and sessions.py to find the chat and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates the reaction and list on Discord." />
-</p>
-
-Hermes reports what happens through hooks. The plugin keeps track of each conversation, then makes Discord match it: one reaction on your message, and a live list when the agent splits the work between subagents.
+> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord feel better. Each thread shows whether the agent is working, finished, stuck or waiting for you, and a clearer subagent view shows who is still working and what is going on.
 
 ## Features
 
@@ -159,34 +151,34 @@ Still open:
 
 ### Setup
 
-1. Install and enable the plugin:
+First, install the plugin. Hermes downloads it straight from this repository and turns it on:
 
-   ```bash
-   # Install the plugin from GitHub and enable it.
-   hermes plugins install Petri-Hub/hermes-better-chat --enable
-   ```
+```bash
+# Install the plugin from GitHub and enable it.
+hermes plugins install Petri-Hub/hermes-better-chat --enable
+```
 
-2. In `config.yaml`, turn off Hermes' own reactions so the two don't fight, and pick a language (`en` or `pt-BR`):
+Next, open your `config.yaml`. Hermes adds its own reactions to messages, so switch those off to keep the two from fighting. This is also where you choose the language of the subagent list, English (`en`) or Brazilian Portuguese (`pt-BR`):
 
-   ```yaml
-   discord:
-     reactions: false
+```yaml
+discord:
+  reactions: false
 
-   plugins:
-     entries:
-       better-chat:
-         settings:
-           language: en
-   ```
+plugins:
+  entries:
+    better-chat:
+      settings:
+        language: en
+```
 
-3. Add a line to the agent's `SOUL.md`. A subagent's name in the list is the first line of the task it was given, so the agent has to write one worth reading:
+Then tell your agent how to name its subagents. The list shows the first line of each task the agent hands out, so ask for a short title that anyone can understand. Adding this to its `SOUL.md` does it:
 
-   ```markdown
-   When you delegate, start every task with a short title on its own line, two to five
-   words in the user's language, like "Modeling the cape". People see it.
-   ```
+```markdown
+When you delegate, start every task with a short title on its own line, two to five
+words in the user's language, like "Modeling the cape". People see it.
+```
 
-4. Restart the gateway.
+Finally, restart the gateway and send your agent a message. You should see an ⏳ appear on it, and a ✅ once the answer is there.
 
 ### Turning it off
 
