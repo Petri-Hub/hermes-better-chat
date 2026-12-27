@@ -7,6 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 from better_chat import display as display_module
+from better_chat import inbox as inbox_module
+from better_chat import sessions as sessions_module
+from better_chat import tracker as tracker_module
 from better_chat.plugin import BetterChat
 from better_chat.render import WORDINGS
 
@@ -181,14 +184,17 @@ def test_a_turn_that_fails(chat):
     assert message.reactions == ["❌"]
 
 
-def test_stopping_the_agent_removes_the_reaction(chat):
+def test_stopping_the_agent_pauses_the_reaction(chat):
     message = chat.says()
 
     chat.fire("agent_loop_stopped", session_key=KEY)
-    assert message.reactions == []
+    assert message.reactions == ["⏸️"]
 
     chat.turn_ends(completed=False, interrupted=True)
-    assert message.reactions == []
+    assert message.reactions == ["⏸️"]
+
+    chat.turn_starts()
+    assert message.reactions == ["⏳"]
 
 
 def test_a_question_waits_for_the_user(chat):
@@ -443,3 +449,96 @@ def test_a_question_while_subagents_work_is_still_working(chat):
     chat.replies("Quer que eu faça mais alguma coisa?")
     chat.turn_ends()
     assert message.reactions == ["⏳"]
+
+
+def arrives(chat, number):
+    """A message is admitted into its own session, and no turn starts yet."""
+    message = FakeMessage(f"m-{number}", chat.discord)
+    source = SimpleNamespace(
+        platform=SimpleNamespace(value="discord"), chat_id="channel", thread_id=None
+    )
+    event = SimpleNamespace(source=source, message_id=message.id, raw_message=message)
+    chat.fire("pre_gateway_dispatch", event=event, gateway=chat.runner)
+    chat.fire("post_gateway_admission", session_key=f"key-{number}", message_id=message.id)
+    return message
+
+
+def starts_a_turn(chat, number):
+    message = arrives(chat, number)
+    chat.plugin._current_session_key = lambda: f"key-{number}"
+    chat.fire("pre_llm_call", session_id=f"agent-{number}")
+    return message
+
+
+def converses(chat, number):
+    """One whole turn in its own session."""
+    starts_a_turn(chat, number)
+    chat.fire("on_session_end", session_id=f"agent-{number}", completed=True)
+
+
+def test_old_sessions_are_dropped(chat, monkeypatch):
+    monkeypatch.setattr(sessions_module, "MAX_SESSIONS", 3)
+
+    for number in range(10):
+        converses(chat, number)
+
+    kept = [n for n in range(10) if chat.plugin._sessions.get(f"key-{n}")]
+    assert kept == [7, 8, 9]
+
+
+def test_a_busy_session_outlives_idle_ones(chat, monkeypatch):
+    monkeypatch.setattr(sessions_module, "MAX_SESSIONS", 3)
+    message = chat.says()
+    chat.delegates("a")
+    chat.turn_ends()
+
+    for number in range(10):
+        converses(chat, number)
+    chat.plugin._current_session_key = lambda: KEY
+    chat.subagent_ends("a", at=12)
+    chat.turn_starts()
+    chat.turn_ends()
+
+    assert message.reactions == ["✅"]
+
+
+def test_sessions_are_bounded_even_when_all_are_busy(chat, monkeypatch):
+    monkeypatch.setattr(sessions_module, "MAX_SESSIONS", 3)
+
+    for number in range(10):
+        starts_a_turn(chat, number)
+
+    kept = [n for n in range(10) if chat.plugin._sessions.get(f"key-{n}")]
+    assert kept == [7, 8, 9]
+
+
+def test_messages_that_never_start_a_turn_are_dropped(chat, monkeypatch):
+    monkeypatch.setattr(inbox_module, "MAX_REMEMBERED_MESSAGES", 3)
+
+    for number in range(10):
+        arrives(chat, number)
+
+    assert chat.plugin._inbox.take("key-6") is None
+    assert chat.plugin._inbox.take("key-7") is not None
+
+
+def test_lists_that_are_never_shown_are_dropped(chat, monkeypatch):
+    monkeypatch.setattr(tracker_module, "MAX_BATCHES", 3)
+    chat.says()
+
+    for number in range(10):
+        chat.delegates(f"goal-{number}")
+
+    batches = chat.plugin._sessions.get(KEY).conversation.batches
+    assert [b.subagents[0].goal for b in batches] == ["goal-7", "goal-8", "goal-9"]
+
+
+def test_a_dispatch_that_never_reported_back_is_forgotten(chat):
+    message = chat.says()
+    chat.fire("subagent_start", parent_session_id=PARENT, child_session_id="a", child_goal="a")
+    chat.turn_ends()
+
+    chat.turn_starts()
+    chat.turn_ends()
+
+    assert message.reactions == ["✅"]

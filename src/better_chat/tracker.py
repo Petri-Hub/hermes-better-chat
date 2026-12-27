@@ -10,6 +10,8 @@ from enum import Enum, StrEnum
 
 QUESTION_MARKS = ("?", "？")
 MARKDOWN_AFTER_A_QUESTION = " *_`\"')>"
+# A list is forgotten once it is shown. This bounds the ones that never get that far.
+MAX_BATCHES = 16
 
 
 def ends_with_question(reply: str) -> bool:
@@ -21,6 +23,7 @@ class Reaction(StrEnum):
     WORKING = "⏳"
     DONE = "✅"
     FAILED = "❌"
+    PAUSED = "⏸️"
     WAITING_FOR_ANSWER = "❓"
 
 
@@ -74,12 +77,19 @@ class Conversation:
     batches: list[Batch] = field(default_factory=list)
 
     @property
-    def reaction(self) -> Reaction | None:
+    def busy(self) -> bool:
+        """Something is still running, or results are waiting to be picked up."""
+        return bool(
+            self.turn_running or self.starting or any(not b.picked_up for b in self.batches)
+        )
+
+    @property
+    def reaction(self) -> Reaction:
         if self.stopped:
-            return None
+            return Reaction.PAUSED
         if self.waiting_for_answer:
             return Reaction.WAITING_FOR_ANSWER
-        if self.turn_running or self.starting or any(not b.picked_up for b in self.batches):
+        if self.busy:
             return Reaction.WORKING
         if self.asked_question:
             return Reaction.WAITING_FOR_ANSWER
@@ -90,6 +100,7 @@ class Conversation:
         self.failed = False
         self.stopped = False
         self.asked_question = False
+        self.starting = []  # left over if `delegate_task` never reported back
         for batch in self.batches:
             if batch.finished:
                 batch.picked_up = True
@@ -111,7 +122,7 @@ class Conversation:
     def dispatch_ended(self, in_background: bool) -> None:
         """Called when `delegate_task` returns. Subagents that ran inside the call are over."""
         if in_background and self.starting:
-            self.batches.append(Batch(self.starting))
+            self.batches = [*self.batches, Batch(self.starting)][-MAX_BATCHES:]
         self.starting = []
 
     def find_subagent(self, session_id: str) -> Subagent | None:

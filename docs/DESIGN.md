@@ -1,5 +1,7 @@
 # Design
 
+For how the files fit together, see the [diagram in the README](../README.md#how-it-works).
+
 ## Rules
 
 1. **✅ never shows while anything is still running.** A turn that ends by delegating is not done. Neither is the moment between the last subagent finishing and the agent writing up the result.
@@ -25,10 +27,26 @@ Out: tool progress, other platforms, percentages, cancelling a subagent.
 | The dispatch was a background one | `post_tool_call` for `delegate_task`, whose result says `"mode": "background"` |
 | That subagent finished | `on_session_end` hook for the child's `session_id` |
 | That subagent's final status | `subagent_stop` hook (`child_status`), after the whole batch |
+| The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
 The plugin API has `add_reaction` but no way to remove one, which is why the adapter is used directly. `_add_reaction`, `_remove_reaction`, `runner._gateway_loop` and `runner._delivery_adapter_for` are private to Hermes, so they are the first things to check after an upgrade.
+
+## Memory
+
+A gateway runs for weeks and Hermes has no hook for "this conversation is over", so everything the plugin keeps has a limit:
+
+| What | Limit |
+|---|---|
+| Sessions | 256, dropping the least recently used idle one first |
+| Messages seen or admitted, waiting for a turn | 256 of each |
+| Subagent lists per session | 16. Each is forgotten once it is shown and its results are picked up |
+| Subagents still being dispatched | Cleared when the next turn starts |
+
+Sessions are found by scanning those 256, not through extra indexes by session id. There is then nothing to clean up separately when one is dropped.
+
+A dropped session also forgets which reaction it added. If its thread is used again, the new reaction is added next to the old one, the same as after a gateway restart.
 
 ## Things that would be easy to get wrong
 

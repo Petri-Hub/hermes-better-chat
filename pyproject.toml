@@ -1,9 +1,16 @@
 [project]
 name = "hermes-better-chat"
 version = "0.1.0"
-description = "Hermes plugin that shows what your agent is doing, on Discord, in a way anyone can read."
+description = "UI and UX improvements for chatting with your Hermes agent on Discord, like thread status and a live subagent view."
+authors = [{ name = "Petri-Hub" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["discord", "chat", "status", "reactions", "subagents"]
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Petri-Hub/hermes-better-chat"
 
 [dependency-groups]
 dev = ["pytest>=8.4", "ruff>=0.14"]
@@ -21,4 +28,4 @@ ignore = ["RUF001"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["src"]
