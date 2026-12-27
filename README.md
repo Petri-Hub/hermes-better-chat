@@ -162,6 +162,7 @@ Still open:
 1. Install and enable the plugin:
 
    ```bash
+   # Install the plugin from GitHub and enable it.
    hermes plugins install Petri-Hub/hermes-better-chat --enable
    ```
 
@@ -190,6 +191,7 @@ Still open:
 ### Turning it off
 
 ```bash
+# Disable the plugin, keeping its settings.
 hermes plugins disable better-chat
 ```
 
@@ -208,12 +210,25 @@ Your `settings` stay in `config.yaml` for when you enable it again. To get Herme
 
 ## Commands
 
-| Command | Description |
-|---|---|
-| `uv sync --locked` | Install the dev dependencies |
-| `uv run ruff check .` | Lint |
-| `uv run ruff format --check .` | Check formatting |
-| `uv run pytest` | Run the tests, which need neither Hermes nor Discord |
+```bash
+# Install the dev dependencies pinned in uv.lock.
+uv sync --locked
+```
+
+```bash
+# Check the Python code with Ruff.
+uv run ruff check .
+```
+
+```bash
+# Check the Python formatting.
+uv run ruff format --check .
+```
+
+```bash
+# Run the tests, which need neither Hermes nor Discord.
+uv run pytest
+```
 
 ## References
 
