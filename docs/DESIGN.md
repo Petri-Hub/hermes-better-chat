@@ -1,6 +1,8 @@
 # Design
 
-For how the files fit together, see the [diagram in the README](../README.md#how-it-works).
+How the files fit together ([editable source](../assets/how-it-works.excalidraw)):
+
+![Hermes fires hooks into plugin.py, which finds the conversation with inbox.py and sessions.py and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates Discord.](../assets/how-it-works.svg)
 
 ## Rules
 
