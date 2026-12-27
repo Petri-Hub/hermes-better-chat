@@ -195,10 +195,7 @@ What's already in place:
 - ✅ Stopped subagents shown apart from failed ones
 - ✅ A limit on how much is kept in memory
 - ✅ Tool messages quoted, and cleared after the reply
-
-Still open:
-
-- ⬜ ⏸️ when you stop while only subagents are running
+- ✅ ⏸️ when you stop while only subagents are running
 
 ## Getting started
 
