@@ -7,7 +7,7 @@
 - **A reply with notes becomes a rich message.** Discord allows 4,000 characters in one, so the oldest notes are left out when the reply is long, it has no link previews, and its notification may not show the text.
 - **Reasoning can repeat anything the agent read**, secrets included. Only turn `show_thinking` on where everyone in the channel may see that. It stays empty with models that don't return their reasoning.
 - **Statistics cover the agent's own turn.** Subagents' model calls and tools are not counted. Files changed through `terminal` commands are not listed, and error lines can show paths.
-- **Clearing needs no setting in the plugin.** It adds what Hermes v0.23.1 lacks on Discord, `delete_message`, so `cleanup_progress` works. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
+- **Clearing needs no setting in the plugin.** Hermes v0.23.1 lacks `delete_message` on Discord, so the plugin adds it and `cleanup_progress` works. Newer versions have their own, which it leaves alone. This also lets Hermes delete its own temporary notices if you set `display.ephemeral_system_ttl`.
 - **A question is detected by its last line.** A reply that ends with `?` while subagents are still running stays ⏳, and one that asks something in the middle of a longer message is not noticed.
 - **State is in memory.** If the gateway restarts in the middle of a task, that message keeps its ⏳.
 - **Memory has a ceiling.** It follows the 256 most recently used conversations. A thread left idle for longer than that is treated as new, so its opening message can end up showing an old ✅ next to the new ⏳.
