@@ -2,7 +2,9 @@
 
 How the files fit together ([editable source](../assets/how-it-works.excalidraw)):
 
-![Hermes fires hooks into plugin.py, which finds the conversation with inbox.py and sessions.py and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates Discord.](../assets/how-it-works.svg)
+![Hermes fires hooks into plugin.py, which finds the conversation with inbox.py and sessions.py and updates tracker.py. display.py reads that state, uses subagent_list.py to write the list, and updates Discord. adapter.py adjusts Hermes.](../assets/how-it-works.svg)
+
+The diagram shows the reaction and the list. The reply's sections are a second path: `plugin.py` collects each turn in `turn.py`, `sections.py` lays it out, and `replies.py` sends it with the notes that `notes.py` remembered.
 
 ## Rules
 
@@ -10,13 +12,13 @@ How the files fit together ([editable source](../assets/how-it-works.excalidraw)
 2. **One reaction at a time.** The previous one is removed before the next is added, so reaction order never matters.
 3. **A thread's state lives on its first message.** That is the message the channel shows next to the thread, so a glance down the channel tells which threads are busy. Outside a thread, each message answered gets its own reaction.
 4. **Only the plugin reacts.** Hermes' built-in 👀/✅ is turned off with `discord.reactions: false`, because it marks a message ✅ as soon as the turn ends.
-5. **If a non-technical person wouldn't say it, it doesn't show.** Subagents appear under a short task name, never their prompt, tools or output. This also keeps arguments and tool results, which can hold secrets, out of the channel.
+5. **If a non-technical person wouldn't say it, it doesn't show, unless a profile turns it on.** Subagents appear under a short task name, never their prompt, tools or output. By default this also keeps arguments and tool results, which can hold secrets, out of the channel.
 
-## Scope of v1
+## Scope
 
-In: the reaction and the subagent list, on Discord.
+In: the reaction, the subagent list, the tool messages, the collapsed sections and the footer, on Discord.
 
-Out: other platforms, percentages, cancelling a subagent.
+Out: other platforms, percentages, cancelling a subagent. The plugin is feature complete.
 
 ## How it maps to Hermes
 

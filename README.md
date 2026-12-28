@@ -131,14 +131,19 @@ Hermes can post a line for each tool the agent runs. The agent also writes short
   </tr>
 </table>
 
-All three are off until you turn them on:
+Everything here is off until you turn it on. The first is Hermes' own display setting, the rest are the plugin's settings:
 
-- **Quoted:** set `quote_tool_progress: true` in the plugin's settings.
-- **Cleared:** set `cleanup_progress: true` in Hermes' display settings.
-- **Folded notes:** set `fold_interim_messages: true` in the plugin's settings. Once the reply arrives, the notes move into a collapsed section of it, between its text and the footer, which gets a readable model name and an icon for each value, which you can open to read them. When they don't fit, the oldest are left out, and a line says how many.
-- **Only on longer tasks:** `details_min_tool_calls` and `details_min_seconds` keep the sections for turns that reach either one. Shorter turns keep their notes as messages.
-- **Footer:** `pretty_footer: true` restyles Hermes' footer on every reply, with icons and a readable model name.
-- **Reasoning and statistics:** `show_thinking: true` adds the model's latest reasoning, and `show_turn_stats: true` adds where the turn's time went, the tools it used, what failed and which files its file tools changed. Both are collapsed, appear only on replies that used tools, and are off by default because they show technical detail. A task that fails or that you stop keeps them as they are.
+| Setting | What it does |
+|---|---|
+| `cleanup_progress: true` | Removes the tool lines once the reply arrives |
+| `quote_tool_progress: true` | Quotes the tool lines |
+| `fold_interim_messages: true` | Moves the notes between tools into a collapsed section of the reply, between its text and the footer |
+| `show_turn_stats: true` | Adds a section with where the turn's time went, the tools it used, what failed and which files its file tools changed |
+| `show_thinking: true` | Adds a section with the model's latest reasoning |
+| `details_min_tool_calls`, `details_min_seconds` | Keep the sections for turns that reach either one. Shorter turns keep their notes as messages |
+| `pretty_footer: true` | Restyles Hermes' footer on every reply, with icons and a readable model name |
+
+When a section doesn't fit, its oldest entries are left out and a line says how many. Statistics and reasoning appear only on replies that used tools, and show technical detail. A task that fails or that you stop keeps its notes as they are.
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
@@ -162,14 +167,25 @@ One reaction and at most one extra message per delegation, in small grey text. P
 │   ├── DESIGN.md        # decisions, and what was verified against Hermes
 │   └── GOTCHAS.md       # limits and things that can surprise you
 ├── src/better_chat
-│   ├── __init__.py      # reads the settings and registers the hooks
+│   ├── __init__.py      # registers the hooks
+│   ├── settings.py      # what a profile turned on
 │   ├── plugin.py        # turns Hermes hooks into events
 │   ├── inbox.py         # matches a Discord message to its session
-│   ├── sessions.py      # the conversations being followed, with a size limit
+│   ├── sessions.py      # the conversations being followed
 │   ├── tracker.py       # what is happening, and which reaction that means
-│   ├── render.py        # the subagent list as Discord markdown
+│   ├── display.py       # makes Discord match: reactions and the list
+│   ├── subagent_list.py # the list as Discord markdown
+│   ├── adapter.py       # applies the changes to Hermes a profile asked for
 │   ├── tool_progress.py # quotes and clears Hermes' tool messages
-│   └── display.py       # makes Discord match: reactions, posting, editing
+│   ├── notes.py         # remembers the messages sent between tools
+│   ├── replies.py       # sends the reply with its sections in it
+│   ├── sections.py      # what goes in the sections, cut to fit
+│   ├── turn.py          # what one turn did
+│   ├── turn_stats.py    # that, as statistics
+│   ├── footer.py        # restyles the line under a reply
+│   ├── discord_api.py   # Discord message parts discord.py lacks
+│   ├── wording.py       # every sentence, in each language
+│   └── bounded.py       # a mapping with a size limit
 ├── tests                # hooks in, reactions and messages out
 ├── __init__.py          # the entrypoint Hermes loads
 └── plugin.yaml          # the manifest Hermes reads
@@ -201,6 +217,9 @@ What's already in place:
 - ✅ Tool messages quoted, and cleared after the reply
 - ✅ Notes between tool calls folded into one collapsed section
 - ✅ A pause reaction when you stop while only subagents are running
+- ✅ Turn statistics and reasoning in collapsed sections, and a restyled footer
+
+Better Chat is feature complete. No new features are planned.
 
 ## Getting started
 
