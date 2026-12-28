@@ -15,7 +15,7 @@
 
 ## About
 
-> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord feel better. Each thread shows whether the agent is working, finished, stuck or waiting for you, a clearer subagent view shows who is still working and what is going on, and the agent's tool messages stay out of the way.
+> **TL;DR:** a plugin for [Hermes Agent](https://hermes-agent.nousresearch.com/) that makes chatting with your agent on Discord feel better. Each thread shows whether the agent is working, finished, stuck or waiting for you, a clearer subagent view shows who is still working and what is going on, and the agent's tool messages stay out of the way. Each reply can keep its earlier steps and statistics in collapsed sections, above a tidier footer.
 
 ## Features
 
@@ -47,6 +47,29 @@
   <tr>
     <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-quoted.png" width="100%" alt="The agent's message followed by four tool lines inside a block quote." /></a></td>
     <td align="center" valign="top"><a href="#tool-messages"><img src="assets/tools-cleared.png" width="100%" alt="The same message followed by the reply, with the tool lines gone." /></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong><a href="#reply-details">Restyled footer →</a></strong><br>
+      The model, context and time, easier to read.
+    </td>
+    <td align="center" width="50%">
+      <strong><a href="#reply-details">Collapsed sections →</a></strong><br>
+      The agent's earlier steps, one click away.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#reply-details"><img src="assets/reply-footer.png" width="100%" alt="A reply from the agent ending in a small grey line with a robot icon and the model name Muse Ember 1.1, a brain icon and 9%, and a stopwatch icon and 1m42s." /></a></td>
+    <td align="center" valign="top"><a href="#reply-details"><img src="assets/reply-sections.png" width="100%" alt="A reply from the agent with three closed sections under it, Comments, Reasoning and Statistics, above the small footer line." /></a></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <strong><a href="#reply-details">Turn statistics →</a></strong><br>
+      Where the time went, what was used and what changed.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><a href="#reply-details"><img src="assets/reply-stats.png" width="50%" alt="The Statistics section opened, showing where the time went, the tools used, a failed terminal command and the lines added and removed in two files." /></a></td>
   </tr>
 </table>
 
@@ -112,7 +135,7 @@ When the agent delegates, it goes like this:
 
 ### Tool messages
 
-Hermes can post a line for each tool the agent runs. The agent also writes short notes between those tools. These improvements keep both from getting in the way of the conversation.
+Hermes can post a line for each tool the agent runs. These improvements keep those lines from getting in the way of the conversation.
 
 <table>
   <tr>
@@ -131,19 +154,60 @@ Hermes can post a line for each tool the agent runs. The agent also writes short
   </tr>
 </table>
 
-Everything here is off until you turn it on. The first is Hermes' own display setting, the rest are the plugin's settings:
+Both are off until you turn them on. The first is Hermes' own display setting, the second is the plugin's:
 
 | Setting | What it does |
 |---|---|
 | `cleanup_progress: true` | Removes the tool lines once the reply arrives |
 | `quote_tool_progress: true` | Quotes the tool lines |
-| `fold_interim_messages: true` | Moves the notes between tools into a collapsed section of the reply, between its text and the footer |
-| `show_turn_stats: true` | Adds a section with where the turn's time went, the tools it used, what failed and which files its file tools changed |
-| `show_thinking: true` | Adds a section with the model's latest reasoning |
-| `details_min_tool_calls`, `details_min_seconds` | Keep the sections for turns that reach either one. Shorter turns keep their notes as messages |
-| `pretty_footer: true` | Restyles Hermes' footer on every reply, with icons and a readable model name |
 
-When a section doesn't fit, its oldest entries are left out and a line says how many. Statistics and reasoning appear only on replies that used tools, and show technical detail. A task that fails or that you stop keeps its notes as they are.
+### Reply details
+
+The agent's reply can end with a tidier footer, and can hold the steps and statistics of the turn in sections that open when you click them.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Restyled footer</strong><br>
+      <code>model · 9% · 13s</code> becomes a small line with icons and a readable model name.
+    </td>
+    <td align="center" width="50%">
+      <strong>Collapsed sections</strong><br>
+      Closed until you click one, between the reply and its footer.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="assets/reply-footer.png" width="100%" alt="A reply from the agent ending in a small grey line with a robot icon and the model name Muse Ember 1.1, a brain icon and 9%, and a stopwatch icon and 1m42s." /></td>
+    <td align="center" valign="top"><img src="assets/reply-sections.png" width="100%" alt="A reply from the agent with three closed sections under it, Comments, Reasoning and Statistics, above the small footer line." /></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <strong>Turn statistics</strong><br>
+      The section opened: time, tools, failures and changed files.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="assets/reply-stats.png" width="50%" alt="The Statistics section opened, showing where the time went, the tools used, a failed terminal command and the lines added and removed in two files." /></td>
+  </tr>
+</table>
+
+The footer is the line Hermes puts under a reply, and the icons stand for the model, how much of its context is used and how long the turn took. There are up to three sections:
+
+- **💬 Comments** holds the short notes the agent wrote between tools. They are moved there, so they no longer sit in the thread as separate messages.
+- **🧠 Reasoning** holds the model's latest reasoning.
+- **📊 Statistics** shows how long the agent spent thinking and running tools, which tools it used, what failed and which files its file tools changed.
+
+Everything here is off until you turn it on:
+
+| Setting | What it does |
+|---|---|
+| `pretty_footer: true` | Restyles Hermes' footer, with or without sections |
+| `fold_interim_messages: true` | Adds the Comments section |
+| `show_thinking: true` | Adds the Reasoning section |
+| `show_turn_stats: true` | Adds the Statistics section |
+| `details_min_tool_calls`, `details_min_seconds` | Keep the sections for turns that reach either one. Shorter turns keep their notes as messages |
+
+Statistics and reasoning appear only on replies that used tools, and show technical detail. A task that fails or that you stop keeps its notes as they are. When a section doesn't fit, its oldest entries are left out and a line says how many. When the reply is too long to hold the sections at all, they are posted in a silent message right under it. More limits are in the [gotchas](docs/GOTCHAS.md).
 
 The images are renderings of Discord, made to show the idea. Fonts and spacing in your client will differ a little.
 
@@ -262,6 +326,19 @@ plugins:
     better-chat:
       settings:
         quote_tool_progress: true
+```
+
+The footer and the collapsed sections are also off unless you ask. Turn on the ones you want:
+
+```yaml
+plugins:
+  entries:
+    better-chat:
+      settings:
+        pretty_footer: true
+        fold_interim_messages: true
+        show_thinking: true # reasoning can repeat anything the agent read, secrets included
+        show_turn_stats: true
 ```
 
 Then tell your agent how to name its subagents. The list shows the first line of each task the agent hands out, so ask for a short title that anyone can understand. Adding this to its `SOUL.md` does it:
