@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-SMALL_TEXT = "-# "
+from .discord_api import SMALL_TEXT
+
 SEPARATOR = " ・ "
 # Hermes joins its footer's parts with this.
 HERMES_SEPARATOR = " · "
@@ -21,6 +22,12 @@ def split_footer(content: str) -> tuple[str, str]:
     if separator and body.strip() and any(_is_value(part) for part in parts):
         return body.rstrip(), last
     return content, ""
+
+
+def restyle_footer(content: str) -> str:
+    """The same reply with its footer rendered, or as it is when it has none."""
+    body, footer = split_footer(content)
+    return f"{body}\n\n{render_footer(footer)}" if footer else content
 
 
 def render_footer(footer: str) -> str:

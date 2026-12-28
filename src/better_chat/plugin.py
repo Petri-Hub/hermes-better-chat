@@ -8,18 +8,21 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from .discord_api import restore_quote
 from .display import Display
 from .inbox import PLATFORM, Inbox
-from .interim import Extras, restore_quote
-from .render import Wording
+from .sections import extras_for
 from .sessions import Session, Sessions
+from .settings import Settings
 from .tracker import Conversation, Status, Subagent, ends_with_question
-from .turn import TurnLog, statistics
+from .turn import TurnLog
+from .wording import Wording
 
 CLARIFY_TOOL = "clarify"
 DELEGATE_TOOL = "delegate_task"
 COMPLETED = "completed"
 INTERRUPTED = "interrupted"
+EVERYTHING_OFF = Settings()
 
 
 class BetterChat:
@@ -29,21 +32,13 @@ class BetterChat:
         current_session_key: Callable[[], str],
         clock: Callable[[], float] = time.monotonic,
         prepare_adapter: Callable[[Any], None] = lambda adapter: None,
-        fold_notes: bool = False,
-        show_thinking: bool = False,
-        show_stats: bool = False,
-        min_tool_calls: int = 0,
-        min_seconds: int = 0,
+        settings: Settings = EVERYTHING_OFF,
     ):
         self._wording = wording
         self._current_session_key = current_session_key
         self._clock = clock
         self._prepare_adapter = prepare_adapter
-        self._fold_notes = fold_notes
-        self._show_thinking = show_thinking
-        self._show_stats = show_stats
-        self._min_tool_calls = min_tool_calls
-        self._min_seconds = min_seconds
+        self._settings = settings
         self._lock = threading.Lock()
         self._inbox = Inbox()
         self._sessions = Sessions(self._new_session)
@@ -128,7 +123,9 @@ class BetterChat:
         session_key = self._current_session_key()
         # A turn that failed or was stopped keeps its notes, to show how far it got.
         if completed and not interrupted and session.reply:
-            session.display.fold_into_reply(session_key, session.reply, self._extras(session))
+            seconds = self._clock() - session.log.started_at
+            extras = extras_for(session.log, seconds, self._settings, self._wording)
+            session.display.fold_into_reply(session_key, session.reply, extras)
         session.display.reveal_lists_after_reply(session_key)
         session.display.refresh()
 
@@ -141,26 +138,6 @@ class BetterChat:
                 return
             session.conversation.waiting_for_answer = True
         session.display.refresh()
-
-    def _extras(self, session: Session) -> Extras:
-        log = session.log
-        seconds = self._clock() - log.started_at
-        if not self._is_worth_detailing(log.tool_uses.total(), seconds):
-            return Extras(fold_notes=False)
-        # A reply that took no tools has nothing to report but its comments.
-        if not log.tool_uses:
-            return Extras(self._fold_notes)
-        thoughts = tuple(log.thoughts) if self._show_thinking else ()
-        if not self._show_stats:
-            return Extras(self._fold_notes, thoughts)
-        stats = statistics(log, seconds, self._wording.stats)
-        return Extras(self._fold_notes, thoughts, stats)
-
-    def _is_worth_detailing(self, tool_calls: int, seconds: float) -> bool:
-        """Whether the turn reaches either of the configured sizes, or none is configured."""
-        sizes = [(tool_calls, self._min_tool_calls), (seconds, self._min_seconds)]
-        wanted = [value >= minimum for value, minimum in sizes if minimum]
-        return any(wanted) or not wanted
 
     def on_model_called(
         self,
@@ -194,18 +171,15 @@ class BetterChat:
     ) -> None:
         with self._lock:
             session = self._sessions.by_agent(session_id)
-            if session:
-                session.log.add_tool(tool_name, duration_ms, status, error_message or "", args)
-        if tool_name not in (CLARIFY_TOOL, DELEGATE_TOOL):
-            return
-        with self._lock:
-            session = self._sessions.by_agent(session_id)
             if session is None:
                 return
+            session.log.add_tool(tool_name, duration_ms, status, error_message or "", args)
             if tool_name == CLARIFY_TOOL:
                 session.conversation.waiting_for_answer = False
-            else:
+            elif tool_name == DELEGATE_TOOL:
                 session.conversation.dispatch_ended(in_background=_ran_in_background(result))
+            else:
+                return
         session.display.refresh()
 
     def on_subagent_started(

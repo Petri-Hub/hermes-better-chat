@@ -1,20 +1,8 @@
-"""The subagent list, as Discord markdown. `-# ` is Discord's small grey text."""
+"""Every sentence the plugin writes, in each language it speaks."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-
-from .tracker import Batch, Status, Subagent
-
-SMALL_TEXT = "-# "
-MAX_NAME_LENGTH = 60
-SECONDS_PER_MINUTE = 60
-MINUTES_PER_HOUR = 60
-ZERO_WIDTH_SPACE = "​"
-MIDDLE_BRANCH = "├"
-LAST_BRANCH = "└"
-SEPARATOR = " · "
-ICONS = {Status.WORKING: "⏳", Status.DONE: "✅", Status.FAILED: "❌", Status.STOPPED: "⏸️"}
 
 
 @dataclass(frozen=True)
@@ -127,63 +115,3 @@ WORDINGS = {
         ),
     ),
 }
-
-
-def render_batch(batch: Batch, wording: Wording) -> str:
-    count = len(batch.subagents)
-    lines = [
-        f"{_branch(position, count)} {_line(subagent, position, wording)}"
-        for position, subagent in enumerate(batch.subagents, start=1)
-    ]
-    header = _header(batch, wording).format(count, duration=_duration(batch))
-    return "\n".join(SMALL_TEXT + line for line in [header, *lines])
-
-
-def short_name(goal: str) -> str:
-    """The first line of the goal, without markdown or anything that could ping people."""
-    first_line = next((line for line in goal.splitlines() if line.strip()), "")
-    name = " ".join(first_line.strip(" #*_`>-").split())
-    if len(name) > MAX_NAME_LENGTH:
-        name = name[: MAX_NAME_LENGTH - 1].rstrip() + "…"
-    return name.replace("@", "@" + ZERO_WIDTH_SPACE)
-
-
-def format_duration(seconds: float) -> str:
-    if seconds < SECONDS_PER_MINUTE:
-        return f"{max(1, round(seconds))} s"
-    hours, minutes = divmod(round(seconds / SECONDS_PER_MINUTE), MINUTES_PER_HOUR)
-    if not hours:
-        return f"{minutes} min"
-    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
-
-
-def _branch(position: int, count: int) -> str:
-    return LAST_BRANCH if position == count else MIDDLE_BRANCH
-
-
-def _line(subagent: Subagent, position: int, wording: Wording) -> str:
-    icon = ICONS[subagent.status]
-    details = [f"**{wording.agent} {position}**", short_name(subagent.goal)]
-    if subagent.status is Status.FAILED:
-        details.append(wording.failed)
-    elif subagent.status is Status.STOPPED:
-        details.append(wording.stopped)
-    elif subagent.status is Status.DONE:
-        details.append(format_duration(subagent.finished_at - subagent.started_at))
-    return f"{icon} {SEPARATOR.join(part for part in details if part)}"
-
-
-def _header(batch: Batch, wording: Wording) -> Phrase:
-    if not batch.finished:
-        return wording.working
-    if batch.has(Status.FAILED):
-        return wording.some_failed
-    return wording.some_stopped if batch.has(Status.STOPPED) else wording.finished
-
-
-def _duration(batch: Batch) -> str:
-    if not batch.finished:
-        return ""
-    return format_duration(
-        max(s.finished_at for s in batch.subagents) - min(s.started_at for s in batch.subagents)
-    )

@@ -2,17 +2,20 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+from better_chat import discord_api
 from better_chat import display as display_module
 from better_chat import inbox as inbox_module
-from better_chat import interim as interim_module
+from better_chat import replies as replies_module
 from better_chat import sessions as sessions_module
 from better_chat import tracker as tracker_module
 from better_chat.plugin import BetterChat
-from better_chat.render import WORDINGS
+from better_chat.settings import Settings
+from better_chat.wording import WORDINGS
 
 KEY = "discord:thread-1"
 PARENT = "parent-session"
@@ -604,10 +607,10 @@ def folding(chat, monkeypatch):
     async def delete_message(chat_id, message_id):
         deleted.append(message_id)
 
-    monkeypatch.setattr(interim_module, "_post", post)
+    monkeypatch.setattr(discord_api, "post_message", post)
     chat.adapter.delete_message = delete_message
-    interim_module.prepare_notes(chat.adapter, consumer)
-    chat.plugin._fold_notes = True
+    replies_module.wrap_send(chat.adapter, consumer)
+    chat.plugin._settings = Settings(fold_interim_messages=True)
     chat.narrates = lambda *texts: [
         asyncio.run(consumer(chat.adapter)._send_commentary(text)) for text in texts
     ]
@@ -673,7 +676,7 @@ def test_nothing_is_deleted_when_discord_refuses_the_section(folding, monkeypatc
     async def refuse(*args):
         raise RuntimeError("400")
 
-    monkeypatch.setattr(interim_module, "_post", refuse)
+    monkeypatch.setattr(discord_api, "post_message", refuse)
     folding.says()
     folding.narrates("Vou olhar.", "Vou corrigir.")
 
@@ -697,9 +700,9 @@ def joining(folding, monkeypatch):
     async def record(*args):
         pass
 
-    monkeypatch.setattr(interim_module, "_post", post)
-    monkeypatch.setattr(interim_module, "_record", record)
-    monkeypatch.setattr(interim_module, "_sent", lambda ids: SimpleNamespace(success=True))
+    monkeypatch.setattr(discord_api, "post_message", post)
+    monkeypatch.setattr(replies_module, "_record", record)
+    monkeypatch.setattr(replies_module, "_sent", lambda ids: SimpleNamespace(success=True))
     adapter = folding.adapter
     adapter.MAX_MESSAGE_LENGTH, adapter._client, adapter._reply_to_mode = 2000, None, "first"
     adapter.format_message = lambda text: text
@@ -715,9 +718,9 @@ def shown(components):
 
 
 def _block(component):
-    if component["type"] == interim_module.SEPARATOR:
+    if component["type"] == discord_api.SEPARATOR:
         return "---"
-    if component["type"] == interim_module.COLLAPSIBLE:
+    if component["type"] == discord_api.COLLAPSIBLE:
         return component["items"][0]["components"][0]["content"]
     return component["content"]
 
@@ -765,7 +768,7 @@ def test_a_reply_discord_refuses_is_sent_plain(joining, monkeypatch):
     async def refuse(*args):
         raise RuntimeError("400")
 
-    monkeypatch.setattr(interim_module, "_post", refuse)
+    monkeypatch.setattr(discord_api, "post_message", refuse)
     joining.says()
     joining.narrates("Vou olhar.")
 
@@ -815,7 +818,7 @@ def works(chat, tools=("terminal",), thought="Preciso olhar os testes."):
 
 
 def items(components):
-    return next(c for c in components if c["type"] == interim_module.COLLAPSIBLE)["items"]
+    return next(c for c in components if c["type"] == discord_api.COLLAPSIBLE)["items"]
 
 
 def text_of(item):
@@ -824,7 +827,9 @@ def text_of(item):
 
 @pytest.fixture
 def detailed(joining):
-    joining.plugin._show_thinking = joining.plugin._show_stats = True
+    joining.plugin._settings = replace(
+        joining.plugin._settings, show_thinking=True, show_turn_stats=True
+    )
     return joining
 
 
@@ -893,7 +898,9 @@ def test_a_reply_that_used_no_tools_stays_plain(detailed):
     [(1, 10, False), (5, 10, True), (1, 60, True)],
 )
 def test_sections_wait_for_a_turn_big_enough(detailed, tools, seconds, shown):
-    detailed.plugin._min_tool_calls, detailed.plugin._min_seconds = 5, 60
+    detailed.plugin._settings = replace(
+        detailed.plugin._settings, details_min_tool_calls=5, details_min_seconds=60
+    )
     detailed.says()
     detailed.narrates("Vou olhar.")
     works(detailed, tools=("terminal",) * tools)
@@ -906,7 +913,7 @@ def test_sections_wait_for_a_turn_big_enough(detailed, tools, seconds, shown):
 
 
 def test_a_plain_reply_gets_the_new_footer(joining):
-    joining.adapter._better_chat_footer = True
+    joining.adapter._better_chat_state.pretty_footer = True
     joining.says()
 
     finish(joining, send="Oi!\n\nmuse-ember-1.1 · 8% · 1s")
