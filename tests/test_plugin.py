@@ -707,7 +707,6 @@ def joining(folding, monkeypatch):
     adapter.MAX_MESSAGE_LENGTH, adapter._client, adapter._reply_to_mode = 2000, None, "first"
     adapter.format_message = lambda text: text
     adapter.truncate_message = lambda text, length: [text]
-    adapter._cap_split_chunks = lambda chunks: chunks
     folding.edits = replies
     return folding
 
@@ -740,6 +739,18 @@ def test_notes_go_between_the_reply_and_its_footer(joining):
         "-# 🤖 Muse Ember 1.1 ・ 🧠 72% ・ ⏱️ 4m57s",
     ]
     assert joining.sections == [] and joining.deleted == ["1"]
+
+
+def test_a_long_reply_is_capped_where_hermes_caps_it(joining):
+    joining.adapter.truncate_message = lambda text, length: ["um", "dois", "três"]
+    joining.adapter._cap_split_chunks = lambda chunks: chunks[:2]
+    joining.says()
+    joining.narrates("Vou olhar.")
+
+    finish(joining, send="um dois três")
+
+    [components] = joining.edits
+    assert shown(components)[0] == "dois"
 
 
 def test_old_notes_are_left_out_when_the_reply_is_long(joining):

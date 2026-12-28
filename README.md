@@ -225,7 +225,7 @@ Better Chat is feature complete. No new features are planned.
 
 ### Prerequisites
 
-- [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) v0.23.1, with Discord already working
+- [Hermes Agent](https://hermes-agent.nousresearch.com/docs/) v0.23.1 or v1.1.1, with Discord already working
 
 ### Setup
 

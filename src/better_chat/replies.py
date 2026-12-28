@@ -90,9 +90,11 @@ async def _send_reply(
         return await without_sections()
 
     # The sections go in the last message of a long reply.
-    chunks = adapter._cap_split_chunks(
-        adapter.truncate_message(adapter.format_message(content), adapter.MAX_MESSAGE_LENGTH)
-    )
+    chunks = adapter.truncate_message(adapter.format_message(content), adapter.MAX_MESSAGE_LENGTH)
+    # Only Hermes v0.23 caps a very long reply here. Since v1 it becomes a file before `send`.
+    cap = getattr(adapter, "_cap_split_chunks", None)
+    if cap is not None:
+        chunks = cap(chunks)
     body, footer = split_footer(chunks[-1])
     footer = render_footer(footer) if footer else ""
     room = discord_api.MAX_TEXT - len(body) - len(footer)
