@@ -2,7 +2,9 @@
 
 How the files fit together ([editable source](../assets/how-it-works.excalidraw)):
 
-![Hermes fires hooks into plugin.py, which finds the conversation with inbox.py and sessions.py and updates tracker.py. display.py reads that state, uses render.py to write the list, and updates Discord.](../assets/how-it-works.svg)
+![Hermes fires hooks into plugin.py, which finds the conversation with inbox.py and sessions.py and updates tracker.py. display.py reads that state, uses subagent_list.py to write the list, and updates Discord. adapter.py adjusts Hermes.](../assets/how-it-works.svg)
+
+The diagram shows the reaction and the list. The reply's sections are a second path: `plugin.py` collects each turn in `turn.py`, `sections.py` lays it out, and `replies.py` sends it with the notes that `notes.py` remembered.
 
 ## Rules
 
@@ -10,13 +12,13 @@ How the files fit together ([editable source](../assets/how-it-works.excalidraw)
 2. **One reaction at a time.** The previous one is removed before the next is added, so reaction order never matters.
 3. **A thread's state lives on its first message.** That is the message the channel shows next to the thread, so a glance down the channel tells which threads are busy. Outside a thread, each message answered gets its own reaction.
 4. **Only the plugin reacts.** Hermes' built-in 👀/✅ is turned off with `discord.reactions: false`, because it marks a message ✅ as soon as the turn ends.
-5. **If a non-technical person wouldn't say it, it doesn't show.** Subagents appear under a short task name, never their prompt, tools or output. This also keeps arguments and tool results, which can hold secrets, out of the channel.
+5. **If a non-technical person wouldn't say it, it doesn't show, unless a profile turns it on.** Subagents appear under a short task name, never their prompt, tools or output. By default this also keeps arguments and tool results, which can hold secrets, out of the channel.
 
-## Scope of v1
+## Scope
 
-In: the reaction and the subagent list, on Discord.
+In: the reaction, the subagent list, the tool messages, the collapsed sections and the footer, on Discord.
 
-Out: other platforms, percentages, cancelling a subagent.
+Out: other platforms, percentages, cancelling a subagent. The plugin is feature complete.
 
 ## How it maps to Hermes
 
@@ -32,6 +34,8 @@ Out: other platforms, percentages, cancelling a subagent.
 | The user stopped the agent | `agent_loop_stopped`, which Hermes fires only while a turn is running. Also an interrupted `on_session_end`, or a `subagent_stop` with `child_status` `interrupted` |
 | Quote the tool messages | Wraps `_send_progress_text`, `_edit_progress_message` and `_progress_edit_state` of `GatewayTurnProgressMixin`, only for adapters flagged by a profile that set `quote_tool_progress` |
 | Remove the tool messages after the reply | Hermes' `display.cleanup_progress`, after adding `delete_message` to the Discord adapter class when it has none |
+| Fold the notes between tool calls | Wraps `GatewayStreamConsumer._send_commentary` and the flagged adapter's `send` to learn the message ids. Wraps the adapter's `send` to send the reply as a rich message with the notes in a Discord collapsible, so it is never edited, then deletes the originals. When that isn't possible, sends the reply as Hermes would and posts the collapsible silently under it |
+| Reasoning and statistics of a turn | `post_api_request` (duration, reasoning), `api_request_error` and `post_tool_call`, counted for the agent's own session |
 | Post the list under the reply | The adapter's `register_post_delivery_callback`, then `adapter.send` and `adapter.edit_message` |
 | Add and remove a reaction | The adapter's `_add_reaction` and `_remove_reaction`, the methods Hermes uses for its own 👀 |
 
@@ -46,6 +50,7 @@ A gateway runs for weeks and Hermes has no hook for "this conversation is over",
 | Sessions | 256, dropping the least recently used idle one first |
 | Messages seen or admitted, waiting for a turn | 256 of each |
 | Subagent lists per session | 16. Each is forgotten once it is shown and its results are picked up |
+| Notes waiting to be folded | 200 per conversation, 256 conversations. Cleared when the next turn starts |
 | Subagents still being dispatched | Cleared when the next turn starts |
 
 Sessions are found by scanning those 256, not through extra indexes by session id. There is then nothing to clean up separately when one is dropped.

@@ -8,16 +8,21 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from .discord_api import restore_quote
 from .display import Display
 from .inbox import PLATFORM, Inbox
-from .render import Wording
+from .sections import extras_for
 from .sessions import Session, Sessions
+from .settings import Settings
 from .tracker import Conversation, Status, Subagent, ends_with_question
+from .turn import TurnLog
+from .wording import Wording
 
 CLARIFY_TOOL = "clarify"
 DELEGATE_TOOL = "delegate_task"
 COMPLETED = "completed"
 INTERRUPTED = "interrupted"
+EVERYTHING_OFF = Settings()
 
 
 class BetterChat:
@@ -27,11 +32,13 @@ class BetterChat:
         current_session_key: Callable[[], str],
         clock: Callable[[], float] = time.monotonic,
         prepare_adapter: Callable[[Any], None] = lambda adapter: None,
+        settings: Settings = EVERYTHING_OFF,
     ):
         self._wording = wording
         self._current_session_key = current_session_key
         self._clock = clock
         self._prepare_adapter = prepare_adapter
+        self._settings = settings
         self._lock = threading.Lock()
         self._inbox = Inbox()
         self._sessions = Sessions(self._new_session)
@@ -45,6 +52,8 @@ class BetterChat:
             "on_session_end": self.on_turn_ended,
             "pre_tool_call": self.on_tool_started,
             "post_tool_call": self.on_tool_ended,
+            "post_api_request": self.on_model_called,
+            "api_request_error": self.on_model_failed,
             "subagent_start": self.on_subagent_started,
             "subagent_stop": self.on_subagent_stopped,
             "agent_loop_stopped": self.on_stopped,
@@ -53,6 +62,7 @@ class BetterChat:
     def on_message_received(self, event: Any, gateway: Any, **_: Any) -> None:
         # Before the turn starts: Hermes decides then how to show its tool messages.
         if event.source.platform.value == PLATFORM:
+            restore_quote(event)
             self._prepare_adapter(gateway._delivery_adapter_for(event.source))
         with self._lock:
             self._inbox.receive(event, gateway)
@@ -76,6 +86,9 @@ class BetterChat:
                 session.display.follow(*incoming)
             session.agent_session_id = session_id
             session.conversation.turn_started(new_message=incoming is not None)
+            session.reply = ""
+            session.log = TurnLog(started_at=self._clock())
+            session.display.keep_notes()
         session.display.refresh()
 
     def on_reply_written(self, session_id: str, assistant_response: Any = "", **_: Any) -> None:
@@ -85,6 +98,7 @@ class BetterChat:
             session = self._sessions.by_agent(session_id)
             if session:
                 session.conversation.asked_question = ends_with_question(assistant_response)
+                session.reply = assistant_response
 
     def on_turn_ended(
         self, session_id: str, completed: bool = False, interrupted: bool = False, **_: Any
@@ -106,7 +120,13 @@ class BetterChat:
             if session is None:
                 return
             session.conversation.turn_ended(completed, interrupted)
-        session.display.reveal_lists_after_reply(self._current_session_key())
+        session_key = self._current_session_key()
+        # A turn that failed or was stopped keeps its notes, to show how far it got.
+        if completed and not interrupted and session.reply:
+            seconds = self._clock() - session.log.started_at
+            extras = extras_for(session.log, seconds, self._settings, self._wording)
+            session.display.fold_into_reply(session_key, session.reply, extras)
+        session.display.reveal_lists_after_reply(session_key)
         session.display.refresh()
 
     def on_tool_started(self, tool_name: str, session_id: str = "", **_: Any) -> None:
@@ -119,19 +139,47 @@ class BetterChat:
             session.conversation.waiting_for_answer = True
         session.display.refresh()
 
-    def on_tool_ended(
-        self, tool_name: str, session_id: str = "", result: Any = None, **_: Any
+    def on_model_called(
+        self,
+        session_id: str = "",
+        api_duration: float = 0.0,
+        assistant_message: Any = None,
+        **_: Any,
     ) -> None:
-        if tool_name not in (CLARIFY_TOOL, DELEGATE_TOOL):
-            return
+        with self._lock:
+            # Subagents call the model under their own session ids, so they are not counted.
+            session = self._sessions.by_agent(session_id)
+            if session:
+                session.log.add_call(api_duration, assistant_message)
+
+    def on_model_failed(self, session_id: str = "", **_: Any) -> None:
+        with self._lock:
+            session = self._sessions.by_agent(session_id)
+            if session:
+                session.log.api_errors += 1
+
+    def on_tool_ended(
+        self,
+        tool_name: str,
+        session_id: str = "",
+        result: Any = None,
+        duration_ms: float | None = None,
+        status: str = "",
+        error_message: str | None = None,
+        args: Any = None,
+        **_: Any,
+    ) -> None:
         with self._lock:
             session = self._sessions.by_agent(session_id)
             if session is None:
                 return
+            session.log.add_tool(tool_name, duration_ms, status, error_message or "", args)
             if tool_name == CLARIFY_TOOL:
                 session.conversation.waiting_for_answer = False
-            else:
+            elif tool_name == DELEGATE_TOOL:
                 session.conversation.dispatch_ended(in_background=_ran_in_background(result))
+            else:
+                return
         session.display.refresh()
 
     def on_subagent_started(

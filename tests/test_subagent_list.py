@@ -1,13 +1,8 @@
 import pytest
 
-from better_chat.render import (
-    MAX_NAME_LENGTH,
-    WORDINGS,
-    format_duration,
-    render_batch,
-    short_name,
-)
+from better_chat.subagent_list import MAX_NAME_LENGTH, format_duration, render_batch, short_name
 from better_chat.tracker import Batch, Status, Subagent
+from better_chat.wording import WORDINGS
 
 PT = WORDINGS["pt-BR"]
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import OrderedDict
 from typing import Any, NamedTuple
 
+from .bounded import remember
+
 PLATFORM = "discord"
 # Unauthorized messages are never admitted, and some admitted ones never start a turn,
 # so both lists drop their oldest entry when full.
@@ -47,19 +49,12 @@ class Inbox:
         if not hasattr(event.raw_message, "add_reaction"):
             return
         incoming = Incoming(gateway, source, reaction_target(event), event.raw_message)
-        _remember(self._seen, event.message_id, incoming)
+        remember(self._seen, event.message_id, incoming, MAX_REMEMBERED_MESSAGES)
 
     def admit(self, session_key: str, message_id: str | None) -> None:
         incoming = self._seen.pop(message_id, None)
         if incoming:
-            _remember(self._admitted, session_key, incoming)
+            remember(self._admitted, session_key, incoming, MAX_REMEMBERED_MESSAGES)
 
     def take(self, session_key: str) -> Incoming | None:
         return self._admitted.pop(session_key, None)
-
-
-def _remember(messages: OrderedDict[str, Incoming], key: str, incoming: Incoming) -> None:
-    messages[key] = incoming
-    messages.move_to_end(key)
-    while len(messages) > MAX_REMEMBERED_MESSAGES:
-        messages.popitem(last=False)

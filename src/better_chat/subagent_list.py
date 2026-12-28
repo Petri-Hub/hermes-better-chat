@@ -1,12 +1,11 @@
-"""The subagent list, as Discord markdown. `-# ` is Discord's small grey text."""
+"""The list of subagents, as Discord markdown."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
+from .discord_api import SMALL_TEXT
 from .tracker import Batch, Status, Subagent
+from .wording import Phrase, Wording
 
-SMALL_TEXT = "-# "
 MAX_NAME_LENGTH = 60
 SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
@@ -15,66 +14,6 @@ MIDDLE_BRANCH = "├"
 LAST_BRANCH = "└"
 SEPARATOR = " · "
 ICONS = {Status.WORKING: "⏳", Status.DONE: "✅", Status.FAILED: "❌", Status.STOPPED: "⏸️"}
-
-
-@dataclass(frozen=True)
-class Phrase:
-    one: str
-    many: str
-
-    def format(self, count: int, **values: str) -> str:
-        return (self.one if count == 1 else self.many).format(count=count, **values)
-
-
-@dataclass(frozen=True)
-class Wording:
-    agent: str
-    failed: str
-    stopped: str
-    working: Phrase
-    finished: Phrase
-    some_failed: Phrase
-    some_stopped: Phrase
-
-
-WORDINGS = {
-    "en": Wording(
-        agent="Agent",
-        failed="didn't work",
-        stopped="stopped",
-        working=Phrase("🤖 **1 agent working**", "🤖 **{count} agents working**"),
-        finished=Phrase(
-            "🤖 **1 agent finished** in {duration}",
-            "🤖 **{count} agents finished** in {duration}",
-        ),
-        some_failed=Phrase(
-            "🤖 **1 agent finished** · something didn't work",
-            "🤖 **{count} agents finished** · something didn't work",
-        ),
-        some_stopped=Phrase(
-            "🤖 **1 agent stopped**",
-            "🤖 **{count} agents finished** · some were stopped",
-        ),
-    ),
-    "pt-BR": Wording(
-        agent="Agente",
-        failed="não deu certo",
-        stopped="parado",
-        working=Phrase("🤖 **1 agente trabalhando**", "🤖 **{count} agentes trabalhando**"),
-        finished=Phrase(
-            "🤖 **1 agente terminou** em {duration}",
-            "🤖 **{count} agentes terminaram** em {duration}",
-        ),
-        some_failed=Phrase(
-            "🤖 **1 agente terminou** · algo não deu certo",
-            "🤖 **{count} agentes terminaram** · algo não deu certo",
-        ),
-        some_stopped=Phrase(
-            "🤖 **1 agente parado**",
-            "🤖 **{count} agentes terminaram** · alguns foram parados",
-        ),
-    ),
-}
 
 
 def render_batch(batch: Batch, wording: Wording) -> str:

@@ -5,23 +5,21 @@ from __future__ import annotations
 from functools import partial
 from typing import Any
 
+from .adapter import prepare_adapter
 from .plugin import BetterChat
-from .render import WORDINGS
-from .tool_progress import prepare_adapter
-
-DEFAULT_LANGUAGE = "en"
+from .settings import DEFAULT_LANGUAGE, Settings
+from .wording import WORDINGS
 
 
 def register(ctx: Any) -> None:
     from gateway.session_context import get_session_env
 
-    language = ctx.get_config("language", DEFAULT_LANGUAGE)
-    quoted = ctx.get_config("quote_tool_progress", False) is True
-
+    settings = Settings.read(ctx.get_config)
     plugin = BetterChat(
-        wording=WORDINGS.get(language, WORDINGS[DEFAULT_LANGUAGE]),
+        wording=WORDINGS.get(settings.language, WORDINGS[DEFAULT_LANGUAGE]),
         current_session_key=lambda: get_session_env("HERMES_SESSION_KEY"),
-        prepare_adapter=partial(prepare_adapter, quoted=quoted),
+        prepare_adapter=partial(prepare_adapter, settings=settings),
+        settings=settings,
     )
 
     for hook, callback in plugin.hooks().items():

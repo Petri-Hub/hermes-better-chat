@@ -17,11 +17,35 @@ config_schema:
     choices:
       - en
       - pt-BR
-    description: Language of the subagent list.
+    description: Language of the subagent list and the collapsed sections.
   quote_tool_progress:
     type: bool
     default: false
     description: Show Hermes' tool messages as a quote.
+  fold_interim_messages:
+    type: bool
+    default: false
+    description: Fold what the agent says between tool calls into a collapsed section.
+  show_thinking:
+    type: bool
+    default: false
+    description: Add the model's latest reasoning to the reply, in a collapsed section.
+  show_turn_stats:
+    type: bool
+    default: false
+    description: Add where the turn's time went, its tools, failures and file changes to the reply.
+  details_min_tool_calls:
+    type: int
+    default: 0
+    description: Show the collapsed sections only from this many tool calls. 0 ignores it.
+  details_min_seconds:
+    type: int
+    default: 0
+    description: Show the collapsed sections only from turns this long. 0 ignores it.
+  pretty_footer:
+    type: bool
+    default: false
+    description: Restyle Hermes' footer with icons and a readable model name.
 provides_hooks:
   - pre_gateway_dispatch
   - post_gateway_admission
@@ -30,6 +54,8 @@ provides_hooks:
   - on_session_end
   - pre_tool_call
   - post_tool_call
+  - post_api_request
+  - api_request_error
   - subagent_start
   - subagent_stop
   - agent_loop_stopped

@@ -83,18 +83,3 @@ def wrap_progress_methods(mixin: type) -> bool:
     mixin._edit_progress_message = _edit_progress_message
     setattr(mixin, WRAPPED, True)
     return True
-
-
-def prepare_adapter(adapter: Any, quoted: bool) -> None:
-    """Apply both to a profile's Discord adapter."""
-    try:
-        from gateway.platforms.base import BasePlatformAdapter
-
-        add_delete_message(adapter, BasePlatformAdapter)
-        if quoted:
-            from gateway.run_turn_progress import GatewayTurnProgressMixin
-
-            if wrap_progress_methods(GatewayTurnProgressMixin):
-                setattr(adapter, QUOTE_FLAG, True)
-    except Exception:
-        logger.warning("better-chat: could not adjust the tool messages", exc_info=True)

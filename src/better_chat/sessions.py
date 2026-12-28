@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .display import Display
 from .tracker import Conversation
+from .turn import TurnLog
 
 MAX_SESSIONS = 256
 
@@ -22,6 +23,8 @@ class Session:
     conversation: Conversation
     display: Display
     agent_session_id: str = ""
+    reply: str = ""
+    log: TurnLog = field(default_factory=TurnLog)
 
 
 class Sessions:

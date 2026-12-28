@@ -2,16 +2,20 @@
 
 import asyncio
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+from better_chat import discord_api
 from better_chat import display as display_module
 from better_chat import inbox as inbox_module
+from better_chat import replies as replies_module
 from better_chat import sessions as sessions_module
 from better_chat import tracker as tracker_module
 from better_chat.plugin import BetterChat
-from better_chat.render import WORDINGS
+from better_chat.settings import Settings
+from better_chat.wording import WORDINGS
 
 KEY = "discord:thread-1"
 PARENT = "parent-session"
@@ -57,7 +61,7 @@ class FakeAdapter:
         message.reactions.remove(emoji)
         return True
 
-    async def send(self, chat_id, content):
+    async def send(self, chat_id, content, reply_to=None, metadata=None):
         message_id = str(len(self.messages) + 1)
         self.messages[message_id] = content
         return SimpleNamespace(success=True, message_id=message_id, error=None)
@@ -579,3 +583,341 @@ def test_a_new_message_after_a_stop_can_be_done(chat):
     chat.turn_ends()
 
     assert message.reactions == ["✅"]
+
+
+class Consumer:
+    """The part of Hermes' stream consumer that sends what the agent says between tool calls."""
+
+    def __init__(self, adapter):
+        self.adapter, self.chat_id = adapter, "thread-1"
+
+    async def _send_commentary(self, text):
+        return (await self.adapter.send(self.chat_id, text)).success
+
+
+@pytest.fixture
+def folding(chat, monkeypatch):
+    """A chat whose profile asked for folding, and what Discord was told to do."""
+    consumer = type("FreshConsumer", (Consumer,), {"_send_commentary": Consumer._send_commentary})
+    sections, deleted = [], []
+
+    async def post(adapter, channel_id, payload):
+        sections.append(payload["components"][0]["items"][0])
+
+    async def delete_message(chat_id, message_id):
+        deleted.append(message_id)
+
+    monkeypatch.setattr(discord_api, "post_message", post)
+    chat.adapter.delete_message = delete_message
+    replies_module.wrap_send(chat.adapter, consumer)
+    chat.plugin._settings = Settings(fold_interim_messages=True)
+    chat.narrates = lambda *texts: [
+        asyncio.run(consumer(chat.adapter)._send_commentary(text)) for text in texts
+    ]
+    chat.sections, chat.deleted = sections, deleted
+    return chat
+
+
+def finish(chat, reply="Pronto.", send=None, **ending):
+    chat.replies(reply)
+    chat.turn_ends(**ending)
+    if send:
+        asyncio.run(chat.adapter.send("thread-1", send, metadata={"notify": True}))
+    chat.reply_is_delivered()
+
+
+def test_notes_move_into_one_section_after_the_reply(folding):
+    folding.says()
+    folding.narrates("Vou olhar.", "Vou corrigir.")
+
+    finish(folding)
+
+    [item] = folding.sections
+    assert item["label"] == "💬 Comentários"
+    assert item["components"][0]["content"] == "- Vou olhar.\n- Vou corrigir."
+    assert folding.deleted == ["1", "2"]
+
+
+@pytest.mark.parametrize("ending", [{"completed": False}, {"interrupted": True}])
+def test_notes_stay_when_the_turn_did_not_finish(folding, ending):
+    folding.says()
+    folding.narrates("Vou olhar.")
+
+    finish(folding, **ending)
+    folding.says()
+    finish(folding)
+
+    assert folding.sections == [] and folding.deleted == []
+
+
+def test_a_note_that_is_the_reply_stays_in_the_open(folding):
+    folding.says()
+    folding.narrates("Pronto.")
+
+    finish(folding)
+
+    assert folding.sections == [] and folding.deleted == []
+
+
+def test_long_notes_keep_the_latest_ones(folding):
+    folding.says()
+    folding.narrates("a" * 3000, "b" * 3000, "c")
+
+    finish(folding)
+
+    [item] = folding.sections
+    content = item["components"][0]["content"]
+    assert content.startswith("-# [1 comentário anterior]") and content.endswith("- c")
+    assert len(content) <= 4000
+    assert folding.deleted == ["1", "2", "3"]
+
+
+def test_nothing_is_deleted_when_discord_refuses_the_section(folding, monkeypatch):
+    async def refuse(*args):
+        raise RuntimeError("400")
+
+    monkeypatch.setattr(discord_api, "post_message", refuse)
+    folding.says()
+    folding.narrates("Vou olhar.", "Vou corrigir.")
+
+    finish(folding)
+
+    assert folding.deleted == []
+
+
+@pytest.fixture
+def joining(folding, monkeypatch):
+    """A chat whose replies can carry the sections, and the rich replies Discord received."""
+    replies = []
+
+    async def post(adapter, channel_id, payload):
+        if len(payload["components"]) == 1:
+            folding.sections.append(payload["components"][0]["items"][0])
+        else:
+            replies.append(payload["components"])
+        return {"id": "900"}
+
+    async def record(*args):
+        pass
+
+    monkeypatch.setattr(discord_api, "post_message", post)
+    monkeypatch.setattr(replies_module, "_record", record)
+    monkeypatch.setattr(replies_module, "_sent", lambda ids: SimpleNamespace(success=True))
+    adapter = folding.adapter
+    adapter.MAX_MESSAGE_LENGTH, adapter._client, adapter._reply_to_mode = 2000, None, "first"
+    adapter.format_message = lambda text: text
+    adapter.truncate_message = lambda text, length: [text]
+    adapter._cap_split_chunks = lambda chunks: chunks
+    folding.edits = replies
+    return folding
+
+
+def shown(components):
+    """The text of each block of a rewritten reply, in order."""
+    return [_block(c) for c in components]
+
+
+def _block(component):
+    if component["type"] == discord_api.SEPARATOR:
+        return "---"
+    if component["type"] == discord_api.COLLAPSIBLE:
+        return component["items"][0]["components"][0]["content"]
+    return component["content"]
+
+
+def test_notes_go_between_the_reply_and_its_footer(joining):
+    joining.says()
+    joining.narrates("Vou olhar.")
+
+    finish(joining, send="Pronto.\n\nmuse-ember-1.1 · 72% · 4m57s")
+
+    [components] = joining.edits
+    assert shown(components) == [
+        "Pronto.",
+        "---",
+        "- Vou olhar.",
+        "---",
+        "-# 🤖 Muse Ember 1.1 ・ 🧠 72% ・ ⏱️ 4m57s",
+    ]
+    assert joining.sections == [] and joining.deleted == ["1"]
+
+
+def test_old_notes_are_left_out_when_the_reply_is_long(joining):
+    joining.says()
+    joining.narrates("a" * 900, "b" * 900, "c" * 900)
+
+    finish(joining, send="x" * 2000)
+
+    body, _, notes = shown(joining.edits[0])
+    assert notes.startswith("-# [1 comentário anterior]")
+    assert "a" not in notes.split("\n", 1)[1] and notes.endswith("c" * 900)
+    assert len(body) + len(notes) <= 4000
+
+
+def test_a_reply_that_leaves_no_room_gets_its_section_underneath(joining):
+    joining.says()
+    joining.narrates("Vou olhar.")
+
+    finish(joining, send="x" * 3900)
+
+    assert joining.edits == [] and len(joining.sections) == 1
+    assert joining.adapter.messages["2"] == "x" * 3900
+
+
+def test_a_reply_discord_refuses_is_sent_plain(joining, monkeypatch):
+    async def refuse(*args):
+        raise RuntimeError("400")
+
+    monkeypatch.setattr(discord_api, "post_message", refuse)
+    joining.says()
+    joining.narrates("Vou olhar.")
+
+    finish(joining, send="Pronto.")
+
+    assert joining.adapter.messages["2"] == "Pronto."
+    assert joining.deleted == []
+
+
+def test_quoting_a_rich_message_keeps_its_text(chat):
+    quoted = SimpleNamespace(content="", components=[SimpleNamespace(content="Pronto.")])
+    message = SimpleNamespace(reference=SimpleNamespace(resolved=quoted))
+    event = SimpleNamespace(
+        source=SimpleNamespace(platform=SimpleNamespace(value="discord")),
+        raw_message=message,
+        reply_to_text=None,
+        message_id=None,
+    )
+
+    chat.fire("pre_gateway_dispatch", event=event, gateway=chat.runner)
+
+    assert event.reply_to_text == "Pronto."
+
+
+def test_a_comment_with_several_lines_stays_in_one_bullet(folding):
+    folding.says()
+    folding.narrates("Vou olhar:\nos testes")
+
+    finish(folding)
+
+    assert folding.sections[0]["components"][0]["content"] == "- Vou olhar:\n  os testes"
+
+
+def works(chat, tools=("terminal",), thought="Preciso olhar os testes."):
+    """The hooks a turn fires while it calls the model and its tools."""
+    chat.fire(
+        "post_api_request",
+        session_id=PARENT,
+        api_duration=30.0,
+        model="muse-ember-1.1",
+        context_length=200_000,
+        usage={"prompt_tokens": 144_000, "cache_read_tokens": 72_000, "output_tokens": 900},
+        assistant_message=SimpleNamespace(reasoning=thought),
+    )
+    for tool in tools:
+        chat.fire("post_tool_call", tool_name=tool, session_id=PARENT, duration_ms=2000)
+
+
+def items(components):
+    return next(c for c in components if c["type"] == discord_api.COLLAPSIBLE)["items"]
+
+
+def text_of(item):
+    return item["components"][0]["content"]
+
+
+@pytest.fixture
+def detailed(joining):
+    joining.plugin._settings = replace(
+        joining.plugin._settings, show_thinking=True, show_turn_stats=True
+    )
+    return joining
+
+
+def test_a_reply_carries_comments_reasoning_and_statistics(detailed):
+    detailed.says()
+    detailed.narrates("Vou olhar.")
+    works(detailed, tools=("terminal", "terminal", "read_file"))
+    detailed.now = 100.0
+
+    finish(detailed, send="Pronto.")
+
+    comments, thinking, stats = items(detailed.edits[0])
+    assert text_of(comments) == "- Vou olhar."
+    assert text_of(thinking) == "- Preciso olhar os testes."
+    assert "description" not in stats
+    body = text_of(stats)
+    assert "**Onde foi o tempo**\n```\n" in body
+    assert "Pensando     ███░░░░░░░  30s" in body
+    assert "terminal   2×  4s" in body
+    assert "deu errado" not in body and "alterados" not in body
+
+
+def test_statistics_list_what_failed_and_what_changed(detailed):
+    detailed.says()
+    works(detailed, tools=())
+    for tool, more in (
+        ("terminal", {"status": "error", "error_message": "command not found: rokit\nmore"}),
+        ("write_file", {"args": {"path": "a.md", "content": "um\ndois"}}),
+        ("patch", {"args": {"path": "b.py", "old_string": "x\ny", "new_string": "x\nz\nw"}}),
+        ("patch", {"args": {"patch": "*** Update File: c.py\n@@\n-old\n+new"}}),
+    ):
+        detailed.fire("post_tool_call", tool_name=tool, session_id=PARENT, **more)
+
+    finish(detailed, send="Pronto.")
+
+    body = text_of(items(detailed.edits[0])[-1])
+    assert "```\nterminal: command not found: rokit\n```" in body
+    assert "```diff\n+2    a.md\n+2    b.py\n-1    b.py\n+1    c.py\n-1    c.py\n```" in body
+
+
+def test_reasoning_gets_a_fifth_of_the_room_when_both_are_long(detailed):
+    detailed.says()
+    detailed.narrates(*["c" * 400] * 20)
+    for _ in range(20):
+        works(detailed, thought="r" * 400)
+
+    finish(detailed, send="Pronto.")
+
+    comments, thinking, stats = map(text_of, items(detailed.edits[0]))
+    assert comments.startswith("-# [") and "comentários anteriores]" in comments
+    assert thinking.startswith("-# [") and "passos de raciocínio anteriores]" in thinking
+    assert len(comments) > 3 * len(thinking)
+    assert len("Pronto." + comments + thinking + stats) <= 4000
+
+
+def test_a_reply_that_used_no_tools_stays_plain(detailed):
+    detailed.says()
+
+    finish(detailed, send="Oi!")
+
+    assert detailed.edits == [] and detailed.sections == []
+
+
+@pytest.mark.parametrize(
+    "tools, seconds, shown",
+    [(1, 10, False), (5, 10, True), (1, 60, True)],
+)
+def test_sections_wait_for_a_turn_big_enough(detailed, tools, seconds, shown):
+    detailed.plugin._settings = replace(
+        detailed.plugin._settings, details_min_tool_calls=5, details_min_seconds=60
+    )
+    detailed.says()
+    detailed.narrates("Vou olhar.")
+    works(detailed, tools=("terminal",) * tools)
+    detailed.now = seconds
+
+    finish(detailed, send="Pronto.")
+
+    assert bool(detailed.edits) is shown
+    assert detailed.deleted == (["1"] if shown else [])
+
+
+def test_a_plain_reply_gets_the_new_footer(joining):
+    joining.adapter._better_chat_state.pretty_footer = True
+    joining.says()
+
+    finish(joining, send="Oi!\n\nmuse-ember-1.1 · 8% · 1s")
+
+    [reply] = joining.posted
+    assert reply == "Oi!\n\n-# 🤖 Muse Ember 1.1 ・ 🧠 8% ・ ⏱️ 1s"
+    assert joining.edits == []
